@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
 import { FixtureStudio } from "./studio";
-export default function FixturePage() {
+export default async function FixturePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ platform?: string }>;
+}) {
   if (process.env.NODE_ENV !== "development") notFound();
-  return <FixtureStudio/>;
+  const { platform } = await searchParams;
+  return <FixtureStudio platform={platform === "linkedin" ? "linkedin" : "instagram"} />;
 }

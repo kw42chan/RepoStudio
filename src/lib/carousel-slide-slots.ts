@@ -5,9 +5,21 @@ import {
 import type {
   CarouselSlide,
   CheatsheetRow,
+  GridCell,
   ListItem,
   MetricCell,
 } from "./types";
+
+export function toolGridCells(slide: CarouselSlide): GridCell[] {
+  return Array.from({ length: 6 }, (_, index) =>
+    slide.gridCells?.[index] ?? {
+      number: index + 1,
+      title: "",
+      description: "",
+      toolIds: [],
+    }
+  );
+}
 
 function parseNumberedLines(body: string, maxItems: number): ListItem[] {
   const lines = body

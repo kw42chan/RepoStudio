@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -51,6 +52,7 @@ export function GraphicsStylePicker({
   userPacks,
   onApply,
 }: GraphicsStylePickerProps) {
+  const triggerId = useId();
   const styles = stylesForSlide(platform, slide.templateId);
   const current =
     styles.find((style) => style.templateId === slide.templateId) ??
@@ -73,7 +75,7 @@ export function GraphicsStylePicker({
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <Label className="text-xs">Graphics style</Label>
+        <Label htmlFor={triggerId} className="text-xs">Graphics style</Label>
         <Select
           items={styles.map((style) => ({
             value: style.templateId,
@@ -85,7 +87,7 @@ export function GraphicsStylePicker({
             onApply(applyGraphicsStyleToSlide(slide, value));
           }}
         >
-          <SelectTrigger className="h-9 w-full">
+          <SelectTrigger id={triggerId} className="h-9 w-full">
             <SelectValue placeholder="Choose a graphics style" />
           </SelectTrigger>
           <SelectContent align="start" className="max-h-80">

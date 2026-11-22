@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "startedAt": "2026-11-22T15:45:38.143Z",
+  "commit": "2ed7d7f0fd49623538af54c1687ab5b3ddd6c525",
+  "branch": "(detached HEAD)",
+  "inputFingerprint": "e1262bd5e6df45463da06fb55bc3bb7905ff0a8524535f9ccf7df62144360beb",
+  "status": "passed",
+  "preflight": {
+    "status": "passed"
+  },
+  "automated": {
+    "vitest": {
+      "status": "passed",
+      "exitCode": 0
+    },
+    "playwright": {
+      "status": "passed",
+      "exitCode": 0
+    }
+  },
+  "desktopCases": [
+    {
+      "id": "D01",
+      "title": "Open editor",
+      "status": "passed",
+      "observed": "The fixture opened with five slides, Clear idea 1 selected, and a live cover preview.",
+      "evidence": [
+        "private/d01-recheck.json"
+      ]
+    },
+    {
+      "id": "D02",
+      "title": "Duplicate slide",
+      "status": "passed",
+      "observed": "Duplicating the cover selected the new body slide at position 2, kept the original headline and body, and retained cover and CTA at the ends of the six-slide deck.",
+      "evidence": [
+        "private/d02-after.json"
+      ]
+    },
+    {
+      "id": "D03",
+      "title": "Move slide",
+      "status": "passed",
+      "observed": "Move right selected the duplicate at position 3 of 6 with Clear idea 1 and its original supporting sentence.",
+      "evidence": [
+        "private/d03-after.json"
+      ]
+    },
+    {
+      "id": "D04",
+      "title": "Delete slide",
+      "status": "passed",
+      "observed": "Deleting the duplicate restored five slides and selected the following slide, Clear idea 3.",
+      "evidence": [
+        "private/d04-after.json"
+      ]
+    },
+    {
+      "id": "D05",
+      "title": "Insert slide",
+      "status": "passed",
+      "observed": "Adding a slide selected the editable New takeaway body slide in a six-slide deck with cover and CTA at the ends.",
+      "evidence": [
+        "private/d05-after.json"
+      ]
+    },
+    {
+      "id": "D06",
+      "title": "Slide limit",
+      "status": "passed",
+      "observed": "The maximum-slide-count fixture had 12 slides and disabled Add Slide and Duplicate slide.",
+      "evidence": [
+        "private/d06-loaded.json"
+      ]
+    },
+    {
+      "id": "D07",
+      "title": "Required image guard",
+      "status": "passed",
+      "observed": "Export PDF showed Add an image to hero right before exporting.",
+      "evidence": [
+        "private/d07-after.json"
+      ]
+    },
+    {
+      "id": "D08",
+      "title": "Long-copy guard",
+      "status": "passed",
+      "observed": "Export PDF showed Shorten the heading to 42 characters for the long-headings fixture.",
+      "evidence": [
+        "private/d08-after.json"
+      ]
+    },
+    {
+      "id": "D09",
+      "title": "Image crop controls",
+      "status": "passed",
+      "observed": "Horizontal focus 1 and zoom 1.5 were still set after visiting slide 2 and returning to the Chinese cover. The preview retained its Chinese content and synthetic image.",
+      "evidence": [
+        "private/d09-after.json"
+      ]
+    },
+    {
+      "id": "D10",
+      "title": "Chinese PDF export",
+      "status": "passed",
+      "observed": "Downloaded a nine-page Chinese PDF. Each page measured 810 × 1012.5 points. Reviewed all nine rendered pages for visible glyphs, images and layout.",
+      "evidence": [
+        "private/d10-after.json",
+        "private/d10-chinese.pdf",
+        "private/d10-pages.png"
+      ]
+    },
+    {
+      "id": "D11",
+      "title": "Native image upload",
+      "status": "passed",
+      "observed": "The native picker submitted carousel-proof.png with the Windows path and an app-and-window-targeted Return. The saved-image selector showed the file and crop controls remained available.",
+      "evidence": [
+        "private/d11-final-native-picker.json",
+        "private/d11-final-native-read.json",
+        "private/d11-upload.png"
+      ]
+    },
+    {
+      "id": "D12",
+      "title": "Font persistence",
+      "status": "passed",
+      "observed": "The temporary QA brand retained Lora headings and Inter body after reload. The preview visibly distinguished the fonts. The temporary brand was then deleted.",
+      "evidence": [
+        "private/d12-after-reload.json",
+        "private/d12-fonts.png",
+        "private/d12-cleanup-end.json"
+      ]
+    },
+    {
+      "id": "D13",
+      "title": "Reference approval",
+      "status": "passed",
+      "observed": "The native upload produced a reference review with a locally extracted palette and default typography and layout suggestions. Creation stayed disabled until confirmation saved the style.",
+      "evidence": [
+        "private/d13-reference-review.json",
+        "private/d13-review-final.json",
+        "private/d13-confirmed.json"
+      ]
+    },
+    {
+      "id": "D14",
+      "title": "Brief creation",
+      "status": "passed",
+      "observed": "The factual project-brief demo showed Created demo carousels and both Instagram Carousel and LinkedIn Carousel tabs.",
+      "evidence": [
+        "private/d14-created-final.json"
+      ]
+    },
+    {
+      "id": "D15",
+      "title": "Complete PNG export",
+      "status": "passed",
+      "observed": "Downloaded and reviewed five 1080 × 1350 PNGs. Clear idea 1 through Clear idea 5 and the progress markers appeared in order.",
+      "evidence": [
+        "private/d15-permission-saved.json",
+        "private/d15-autodownload-complete.json",
+        "private/d15-contact-sheet.png",
+        "private/d15-slide-01.png",
+        "private/d15-slide-02.png",
+        "private/d15-slide-03.png",
+        "private/d15-slide-04.png",
+        "private/d15-slide-05.png"
+      ]
+    },
+    {
+      "id": "D16",
+      "title": "OpenRouter settings",
+      "status": "passed",
+      "observed": "A synthetic saved connection survived reload with an empty password field. Both changed model IDs survived reload with the key field blank. Removing the connection restored demo mode. No test request went to OpenRouter.",
+      "evidence": [
+        "private/d16-key-persisted.json",
+        "private/d16-models-persisted.json",
+        "private/d16-removed.json"
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "value": [
+        "Vitest passed 90 tests and Playwright passed 18, including the LinkedIn text-to-grid regression. TypeScript passed separately.",
+        "Desktop checks used agent-desktop 1.3.1 from an isolated temporary npm prefix and a dedicated Chrome for Testing profile. Chrome initially saved only the first PNG. Allowed automatic downloads for http://localhost:3100 in the dedicated profile, then downloaded and visually reviewed all five.",
+        "The native picker initially did not attach the cover image. Resubmitted the Windows path with app and window targeting and verified the saved-image selection. The synthetic image and confirmed demo style remain as QA data. The temporary brand and synthetic OpenRouter connection were removed.",
+        "The synthetic password was entered through the launcher without passing its value through the shareable command log. Full desktop trace and binaries are in the private evidence directory."
+      ],
+      "Count": 4
+    }
+  ],
+  "automatedFinishedAt": "2026-11-22T15:46:39.905Z",
+  "validatedAt": "2026-11-22T16:20:08.098Z"
+}

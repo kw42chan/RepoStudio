@@ -43,6 +43,7 @@ import { SaveLayoutPack } from "./save-layout-pack";
 import { WritingStyleControls } from "./writing-style-controls";
 import { SlideMediaControls } from "./slide-media-controls";
 import { mediaWarnings } from "@/lib/carousel-slide-media";
+import { toolGridCells } from "@/lib/carousel-slide-slots";
 import { patternContentWarnings } from "@/lib/carousel-pattern-registry";
 import { applyPattern } from "@/lib/carousel-pattern-registry";
 import { compatibleFitAlternatives, cjkCopyWarnings, type SlideFitReport } from "@/lib/carousel-content-fit";
@@ -552,6 +553,46 @@ export function CarouselEditor({
                     }
                   />
                 </div>
+
+                {activeSlide.layout === "grid-2x3" && (
+                  <fieldset className="space-y-3">
+                    <legend className="text-sm font-medium">Tool grid cards</legend>
+                    {toolGridCells(activeSlide).map((cell, index, cells) => {
+                      const id = `${carousel.platform}-tool-card-${index + 1}`;
+                      function updateCard(patch: Partial<Pick<typeof cell, "title" | "description">>) {
+                        updateSlide(activeSlide.id, {
+                          gridCells: cells.map((item, position) =>
+                            position === index ? { ...item, ...patch } : item
+                          ),
+                        });
+                      }
+                      return (
+                        <div key={id} className="grid gap-2 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor={`${id}-name`} className="text-xs">
+                              Tool {index + 1} name
+                            </Label>
+                            <Input
+                              id={`${id}-name`}
+                              value={cell.title}
+                              onChange={(event) => updateCard({ title: event.target.value })}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`${id}-description`} className="text-xs">
+                              Tool {index + 1} description
+                            </Label>
+                            <Input
+                              id={`${id}-description`}
+                              value={cell.description}
+                              onChange={(event) => updateCard({ description: event.target.value })}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </fieldset>
+                )}
               </CardContent>
             </Card>
           )}

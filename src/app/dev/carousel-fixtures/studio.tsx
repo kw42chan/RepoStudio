@@ -11,8 +11,8 @@ const initial: CarouselContent = {
   aspectRatio: "4:5", visualTemplateId: "minimal-light", brandHandle: "@fixture", writingStyle: { styleId: "educational" }, layoutPackId: "default",
   slides: Array.from({ length: 5 }, (_, i) => ({ id: `fixture-${i}`, slideNumber: i+1, role: i === 0 ? "cover" : i === 4 ? "cta" : "body", headline: `Clear idea ${i+1}`, body: "One useful supporting sentence.", visualDirection: "", templateId: "hook-scroll-cover" })),
 };
-export function FixtureStudio() {
-  const [carousel, setCarousel] = useState(initial);
+export function FixtureStudio({ platform }: { platform: CarouselContent["platform"] }) {
+  const [carousel, setCarousel] = useState({ ...initial, platform });
   const [caseId, setCaseId] = useState("initial");
   return <div className="mx-auto max-w-7xl p-6"><h1 className="text-xl font-bold mb-4">Development carousel fixtures</h1>
     <div className="flex flex-wrap gap-3 mb-6">{["en","zh-Hant","mixed","maximum-content","maximum-english","missing-images","long-headings","maximum-slide-count"].map(id => <button className="rounded border p-2" key={id} onClick={() => { setCaseId(id); setCarousel(fixtureCarousel(id)); }}>Load {id}</button>)}</div>

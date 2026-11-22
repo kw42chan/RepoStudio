@@ -4,6 +4,27 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import type { Download } from "@playwright/test";
 
+test("a LinkedIn text slide becomes an editable two-by-three tool grid", async ({ page }) => {
+  await page.goto("/dev/carousel-fixtures?platform=linkedin");
+  await expect(page.getByText("LinkedIn Carousel", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "2. BODY", exact: true }).click();
+  await page.getByLabel("Graphics style", { exact: true }).click();
+  await page.getByRole("option", { name: "Tool grid (2×3)", exact: true }).click();
+
+  const grid = page.locator('[data-layout="grid-2x3"]:not([aria-hidden="true"] *)');
+  await expect(grid.locator("[data-tool-grid-card]")).toHaveCount(6);
+  await expect(grid.getByRole("heading", { name: "Clear idea 2" })).toBeVisible();
+  await expect(grid.getByText("One useful supporting sentence.")).toBeVisible();
+  await page.getByLabel("Tool 1 name").fill("Notion");
+  await page.getByLabel("Tool 1 description").fill("Keep your project notes together.");
+  await expect(grid.getByText("Notion", { exact: true })).toBeVisible();
+  await expect(grid.getByText("Keep your project notes together.")).toBeVisible();
+  await page.getByRole("button", { name: "3. BODY", exact: true }).click();
+  await page.getByRole("button", { name: "2. BODY", exact: true }).click();
+  await expect(page.getByLabel("Tool 1 name")).toHaveValue("Notion");
+  await expect(grid.getByText("Notion", { exact: true })).toBeVisible();
+});
+
 test("brand heading and body typography persist independently", async ({ page, request }) => {
   const id = `typography-check-${Date.now()}`;
   const response = await request.post("/api/presets", { data: { preset: { id, name: "Typography check", voice: "Direct", audience: "Builders", cta: "Save", handle: "@check", primaryColor: "#123456", secondaryColor: "#654321", defaultWritingStyle: "educational" } } });

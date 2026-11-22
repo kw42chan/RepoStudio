@@ -14,6 +14,7 @@ import {
   slideGround,
 } from "@/lib/carousel-design";
 import { resolveSlideColors } from "@/lib/carousel-slide-theme";
+import { toolGridCells } from "@/lib/carousel-slide-slots";
 import {
   getCarouselTemplate,
   getCarouselTemplateRenderVariant,
@@ -177,7 +178,7 @@ function GridSlideCanvas({
   isLast,
 }: GridSlideCanvasProps) {
   const mark = brandMark(brandHandle);
-  const cells = (slide.gridCells || []).slice(0, 6);
+  const cells = toolGridCells(slide);
   const ink = "#F7F7F5";
   const muted = "rgba(255,255,255,0.72)";
   const accent = palette.brandSecondary;
@@ -315,6 +316,7 @@ function GridSlideCanvas({
             {cells.map((cell) => (
               <div
                 key={cell.number}
+                data-tool-grid-card
                 style={{
                   borderRadius: px(12),
                   border: `1px solid ${cardBorder}`,
@@ -493,7 +495,7 @@ export function SlideCanvas({
     );
   }
 
-  if (slide.layout === "grid-2x3" && (slide.gridCells?.length ?? 0) > 0) {
+  if (slide.layout === "grid-2x3") {
     return (
       <GridSlideCanvas
         theme={theme}

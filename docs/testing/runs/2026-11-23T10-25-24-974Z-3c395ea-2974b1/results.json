@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "startedAt": "2026-11-23T10:25:24.974Z",
+  "commit": "3c395ea87d669d92729fa13e8cc60af3a4b0ed2f",
+  "branch": "",
+  "inputFingerprint": "198aea8c16a99ca6ba80e2ce74fba0bf0f241a06ee15898ae69d9f8440b10833",
+  "status": "failed",
+  "preflight": {
+    "status": "passed"
+  },
+  "automated": {
+    "vitest": {
+      "status": "failed",
+      "exitCode": 1
+    },
+    "playwright": {
+      "status": "failed",
+      "exitCode": 1
+    }
+  },
+  "desktopCases": [
+    {
+      "id": "D01",
+      "title": "Open editor",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D02",
+      "title": "Duplicate slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D03",
+      "title": "Move slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D04",
+      "title": "Delete slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D05",
+      "title": "Insert slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D06",
+      "title": "Slide limit",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D07",
+      "title": "Required image guard",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D08",
+      "title": "Long-copy guard",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D09",
+      "title": "Image crop controls",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D10",
+      "title": "Chinese PDF export",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D11",
+      "title": "Native image upload",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D12",
+      "title": "Font persistence",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D13",
+      "title": "Reference approval",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D14",
+      "title": "Brief creation",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D15",
+      "title": "Complete PNG export",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D16",
+      "title": "OpenRouter settings",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    }
+  ],
+  "notes": [
+    "Focused browser spot-check only: in the Instagram fixture editor, selecting Tool grid (2×3) displayed editable name and description fields for cards 1–6. The required D01–D16 desktop cases were not run."
+  ],
+  "automatedFinishedAt": "2026-11-23T10:27:12.261Z"
+}

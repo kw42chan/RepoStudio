@@ -75,6 +75,21 @@ describe("carousel layout packs", () => {
     expect(slide4?.gridCells).toHaveLength(6);
   });
 
+  it("applies instagram-tool-grid on slide 4 with six editable cells", () => {
+    const result = applyCarouselLayoutPipeline(
+      sevenSlideCarousel("instagram"),
+      "instagram",
+      mockSource,
+      mockIdea,
+      { instagram: "instagram-tool-grid" }
+    );
+    expect(result.layoutPackId).toBe("instagram-tool-grid");
+    const slide4 = result.slides.find((s) => s.slideNumber === 4);
+    expect(slide4?.templateId).toBe("body-tool-grid-2x3");
+    expect(slide4?.layout).toBe("grid-2x3");
+    expect(slide4?.gridCells).toHaveLength(6);
+  });
+
   it("uses the cover style on every Instagram Default slide", () => {
     const result = applyCarouselLayoutPipeline(
       sevenSlideCarousel("instagram"),

@@ -57,7 +57,7 @@ const templateSchema = z.object({
 export const carouselTemplateManifestSchema = z.object({
   version: id,
   references: z.array(z.object({ id, sourceUrl: z.string().url(), author: id, topic: id, typicalSlideCount: id, fetchMethod: id, slideSequence: z.array(z.object({ position: z.union([z.number(), id]), templateId: id, role: id }).strict()) }).strict()).optional(),
-  layoutPacks: z.array(z.object({ id, label: id, platforms: z.array(platform), description: id, referenceId: id.optional(), slideTemplateIds: slots.optional(), slideRoles: z.array(role).optional(), forceLinkedInGrid: z.boolean().optional(), comingSoon: z.boolean().optional(), disabled: z.boolean().optional() }).strict()).optional(),
+  layoutPacks: z.array(z.object({ id, label: id, platforms: z.array(platform), description: id, referenceId: id.optional(), slideTemplateIds: slots.optional(), slideRoles: z.array(role).optional(), forceToolGrid: z.boolean().optional(), comingSoon: z.boolean().optional(), disabled: z.boolean().optional() }).strict()).optional(),
   graphicsStyleCatalog: z.object({ version: positiveInt, groups: z.array(z.object({ id, label: id, categories: z.array(category) }).strict()), styles: z.array(z.object({ templateId: id, label: id, tags: slots.optional(), experimental: z.boolean().optional(), platforms: z.array(platform).optional() }).strict()).optional() }).strict().optional(),
   categories: z.array(z.object({ id: category, label: id, whenToUse: id }).strict()),
   templates: z.array(templateSchema).min(1),

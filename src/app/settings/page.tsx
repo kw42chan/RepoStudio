@@ -15,9 +15,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import type { PublicBufferOAuthSettings } from "@/lib/buffer-settings";
 import { withBrandColors } from "@/lib/presets";
 import { BrandVoicePreset } from "@/lib/types";
 import { OpenRouterSettings } from "@/components/settings/openrouter-settings";
+import { BufferOAuthSettings } from "@/components/settings/buffer-oauth-settings";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -28,6 +30,7 @@ export default function SettingsPage() {
       connectedAt?: string;
     };
     oauthConfigured: boolean;
+    oauth?: PublicBufferOAuthSettings;
     envTokenConfigured: boolean;
   } | null>(null);
   const [tokenInput, setTokenInput] = useState("");
@@ -279,6 +282,14 @@ export default function SettingsPage() {
               )}
             </div>
           )}
+
+          <BufferOAuthSettings
+            oauth={status?.oauth}
+            oauthConfigured={Boolean(status?.oauthConfigured)}
+            loading={!status}
+            parentBusy={busy}
+            onChanged={load}
+          />
 
           <div className="pt-2 border-t space-y-2">
             <Label className="text-xs text-muted-foreground">

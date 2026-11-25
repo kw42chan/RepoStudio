@@ -32,6 +32,7 @@ export default function SettingsPage() {
   } | null>(null);
   const [tokenInput, setTokenInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bufferError, setBufferError] = useState<string | null>(null);
 
   const [presets, setPresets] = useState<BrandVoicePreset[]>([]);
   const [newPresetName, setNewPresetName] = useState("");
@@ -57,6 +58,7 @@ export default function SettingsPage() {
 
   async function connectDemo() {
     setBusy(true);
+    setBufferError(null);
     try {
       await fetch("/api/buffer/connect", {
         method: "POST",
@@ -72,12 +74,18 @@ export default function SettingsPage() {
   async function connectToken() {
     if (!tokenInput.trim()) return;
     setBusy(true);
+    setBufferError(null);
     try {
-      await fetch("/api/buffer/connect", {
+      const res = await fetch("/api/buffer/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "token", accessToken: tokenInput }),
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setBufferError(data?.error || "Could not verify Buffer access token.");
+        return;
+      }
       setTokenInput("");
       await load();
     } finally {
@@ -87,6 +95,7 @@ export default function SettingsPage() {
 
   async function disconnect() {
     setBusy(true);
+    setBufferError(null);
     try {
       await fetch("/api/buffer/connect", {
         method: "POST",
@@ -282,8 +291,13 @@ export default function SettingsPage() {
 
           <div className="pt-2 border-t space-y-2">
             <Label className="text-xs text-muted-foreground">
-              Optional: Connect with Personal Buffer Access Token
+              Optional: Connect with Personal Buffer API Key (from Buffer Settings &gt; API)
             </Label>
+            {bufferError && (
+              <p role="alert" className="text-xs text-destructive">
+                {bufferError}
+              </p>
+            )}
             <div className="flex gap-2">
               <Input
                 type="password"

@@ -88,6 +88,7 @@ export function CarouselEditor({
   const [exportError, setExportError] = useState("");
   useEffect(() => { let cancelled = false; fetch("/api/image-assets").then(r => r.ok ? r.json() : null).then(data => { if (data && !cancelled) setAssets(current => [...new Map([...current, ...data.assets].map(a => [a.id,a])).values()]); }).catch(() => undefined); return () => { cancelled = true; }; }, []);
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
+  const [surfaceResetCount, setSurfaceResetCount] = useState(0);
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");
@@ -455,6 +456,11 @@ export function CarouselEditor({
                   <div className="space-y-1">
                     <Label className="text-xs">Role</Label>
                     <Select
+                      items={[
+                        { value: "cover", label: "Cover" },
+                        { value: "body", label: "Body" },
+                        { value: "cta", label: "CTA" },
+                      ]}
                       value={activeSlide.role}
                       onValueChange={(v) =>
                         updateSlide(activeSlide.id, {
@@ -481,14 +487,17 @@ export function CarouselEditor({
                   totalSlides={carousel.slides.length}
                   layoutPackId={layoutPackId ?? carousel.layoutPackId}
                   userPacks={userLayoutPacks}
-                  onApply={(next) =>
+                  assets={assets}
+                  onApply={(next) => {
+                    setExportError("");
                     onChange({
                       ...carousel,
                       slides: carousel.slides.map((slide) =>
                         slide.id === next.id ? next : slide
                       ),
-                    })
-                  }
+                    });
+                  }}
+                  onReset={() => setSurfaceResetCount((count) => count + 1)}
                 />
 
                 {activeTemplate && (
@@ -498,6 +507,7 @@ export function CarouselEditor({
                     secondaryColor={secondaryColor}
                     template={activeTemplate}
                     isFirst={activeSlideIdx === 0}
+                    resetSignal={surfaceResetCount}
                     onChange={(patch) => updateSlide(activeSlide.id, patch)}
                     onCopyFromFirst={() => {
                       const first = carousel.slides[0];

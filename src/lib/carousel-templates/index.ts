@@ -1,12 +1,14 @@
 import { validatedCatalog } from "./catalog";
 import type { CarouselPatternContract } from "./schema";
 import { applyPattern } from "../carousel-pattern-registry";
+import { selectDeckPatterns, selectPattern } from "../carousel-pattern-selection";
 import { hydrateSlideStructuredSlots } from "../carousel-slide-slots";
 import type {
   CarouselContent,
   CarouselSlide,
   LayoutPackIds,
   RepurposeIdea,
+  SlideImageAsset,
   UserLayoutPack,
 } from "../types";
 import type { CarouselSlideLayout } from "../types";
@@ -348,6 +350,7 @@ export interface PickTemplateContext {
   slideIndex: number;
   layoutPackId?: string;
   userPacks?: UserLayoutPack[];
+  assets?: SlideImageAsset[];
 }
 
 function isInstagramDefaultPack(context: PickTemplateContext): boolean {
@@ -629,10 +632,29 @@ export function defaultTemplateForPackIndex(context: PickTemplateContext): {
   }
   const packId = context.layoutPackId?.trim() || "default";
   const pack = getLayoutPack(packId, context.userPacks);
+  const packTemplates = pack?.slideTemplateIds;
+  if (
+    packTemplates &&
+    packTemplates.length > 0 &&
+    context.slideIndex === context.totalSlides - 1 &&
+    context.totalSlides !== packTemplates.length
+  ) {
+    const lastIdx = packTemplates.length - 1;
+    const lastTemplateId = packTemplates[lastIdx];
+    const lastIsCta =
+      pack?.slideRoles?.[lastIdx] === "cta" ||
+      getCarouselTemplate(lastTemplateId)?.intent === "cta";
+    if (lastIsCta) {
+      return {
+        templateId: resolveGraphicsStyleId(lastTemplateId).templateId,
+        role: "cta",
+      };
+    }
+  }
   const role =
     pack?.slideRoles?.[context.slideIndex] ??
     positionalSlideRole(context.slideIndex, context.totalSlides);
-  const packed = pack?.slideTemplateIds?.[context.slideIndex];
+  const packed = packTemplates?.[context.slideIndex];
   if (packed) {
     return { templateId: resolveGraphicsStyleId(packed).templateId, role };
   }
@@ -661,20 +683,43 @@ export function resetSlideGraphicsStyle(
   slide: CarouselSlide,
   context: PickTemplateContext
 ): CarouselSlide {
+  const baseCleaned: CarouselSlide = {
+    ...slide,
+    layout: undefined,
+    gridCells: undefined,
+    listItems: undefined,
+    metricCells: undefined,
+    cheatsheetRows: undefined,
+    patternContent: undefined,
+    selectionReason: undefined,
+    media: undefined,
+    surface: { kind: "inherit" },
+    accentOverride: undefined,
+  };
+
+  if (context.layoutPackId?.trim() === "auto-patterns") {
+    const role = positionalSlideRole(context.slideIndex, context.totalSlides);
+    const selected = selectPattern(
+      { ...baseCleaned, role, templateId: undefined },
+      { platform: context.platform, assets: context.assets ?? [] }
+    );
+    return {
+      ...selected.slide,
+      role,
+      surface: { kind: "inherit" },
+      accentOverride: undefined,
+      selectionReason: selected.reason,
+    };
+  }
+
   const { templateId, role } = defaultTemplateForPackIndex(context);
   const keepGrid =
     templateId === "body-tool-grid-2x3" ? slide.gridCells : undefined;
   return applyGraphicsStyleToSlide(
     {
-      ...slide,
+      ...baseCleaned,
       role,
-      layout: undefined,
       gridCells: keepGrid,
-      listItems: undefined,
-      metricCells: undefined,
-      cheatsheetRows: undefined,
-      surface: { kind: "inherit" },
-      accentOverride: undefined,
     },
     templateId
   );
@@ -687,6 +732,22 @@ export function applyLayoutPackToCarousel(
   userPacks: UserLayoutPack[] = []
 ): CarouselContent {
   const packId = layoutPackId.trim() || "default";
+  if (packId === "auto-patterns") {
+    const cleaned = carousel.slides.map((slide) => ({
+      ...slide,
+      templateId: undefined,
+      layout: undefined,
+      gridCells: undefined,
+      listItems: undefined,
+      metricCells: undefined,
+      cheatsheetRows: undefined,
+      patternContent: undefined,
+      selectionReason: undefined,
+      surface: { kind: "inherit" as const },
+      accentOverride: undefined,
+    }));
+    return selectDeckPatterns({ ...carousel, slides: cleaned });
+  }
   const slides = carousel.slides.map((slide, slideIndex) =>
     resetSlideGraphicsStyle(slide, {
       platform: carousel.platform,

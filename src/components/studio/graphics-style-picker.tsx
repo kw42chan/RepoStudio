@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,7 +19,12 @@ import {
   resetSlideGraphicsStyle,
   type GraphicsStyle,
 } from "@/lib/carousel-templates";
-import type { CarouselContent, CarouselSlide, UserLayoutPack } from "@/lib/types";
+import type {
+  CarouselContent,
+  CarouselSlide,
+  SlideImageAsset,
+  UserLayoutPack,
+} from "@/lib/types";
 
 interface GraphicsStylePickerProps {
   platform: CarouselContent["platform"];
@@ -28,7 +33,26 @@ interface GraphicsStylePickerProps {
   totalSlides: number;
   layoutPackId?: string;
   userPacks?: UserLayoutPack[];
+  assets?: SlideImageAsset[];
   onApply: (next: CarouselSlide) => void;
+  onReset?: () => void;
+}
+
+function slideVisualFingerprint(slide: CarouselSlide): string {
+  return JSON.stringify({
+    role: slide.role,
+    templateId: slide.templateId ?? null,
+    layout: slide.layout ?? null,
+    surface: slide.surface ?? { kind: "inherit" },
+    accentOverride: slide.accentOverride ?? null,
+    patternContent: slide.patternContent ?? null,
+    selectionReason: slide.selectionReason ?? null,
+    media: slide.media ?? null,
+    gridCells: slide.gridCells ?? null,
+    listItems: slide.listItems ?? null,
+    metricCells: slide.metricCells ?? null,
+    cheatsheetRows: slide.cheatsheetRows ?? null,
+  });
 }
 
 function stylesForSlide(
@@ -50,9 +74,19 @@ export function GraphicsStylePicker({
   totalSlides,
   layoutPackId,
   userPacks,
+  assets,
   onApply,
+  onReset,
 }: GraphicsStylePickerProps) {
   const triggerId = useId();
+  const scopeKey = `${slide.id}:${layoutPackId ?? ""}`;
+  const [resetNotice, setResetNotice] = useState<{
+    scopeKey: string;
+    message: string;
+  } | null>(null);
+  const resetStatus =
+    resetNotice?.scopeKey === scopeKey ? resetNotice.message : null;
+
   const styles = stylesForSlide(platform, slide.templateId);
   const current =
     styles.find((style) => style.templateId === slide.templateId) ??
@@ -72,6 +106,31 @@ export function GraphicsStylePicker({
     }
   }
 
+  function handleReset() {
+    const next = resetSlideGraphicsStyle(slide, {
+      platform,
+      totalSlides,
+      slideIndex,
+      layoutPackId,
+      userPacks,
+      assets,
+    });
+    const changed =
+      slideVisualFingerprint(slide) !== slideVisualFingerprint(next);
+    const label =
+      (next.templateId && getGraphicsStyle(next.templateId)?.pickerLabel) ||
+      next.templateId ||
+      "Pack default";
+    onApply(next);
+    onReset?.();
+    setResetNotice({
+      scopeKey,
+      message: changed
+        ? `Reset slide to pack default (${label}).`
+        : `Already using pack default (${label}, Inherit surface).`,
+    });
+  }
+
   return (
     <div className="space-y-2">
       <div className="space-y-1">
@@ -84,6 +143,7 @@ export function GraphicsStylePicker({
           value={slide.templateId ?? null}
           onValueChange={(value) => {
             if (typeof value !== "string" || value === slide.templateId) return;
+            setResetNotice(null);
             onApply(applyGraphicsStyleToSlide(slide, value));
           }}
         >
@@ -125,24 +185,21 @@ export function GraphicsStylePicker({
       )}
 
       {layoutPackId ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            onApply(
-              resetSlideGraphicsStyle(slide, {
-                platform,
-                totalSlides,
-                slideIndex,
-                layoutPackId,
-                userPacks,
-              })
-            )
-          }
-        >
-          Reset slide to pack default
-        </Button>
+        <div className="space-y-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+          >
+            Reset slide to pack default
+          </Button>
+          {resetStatus ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {resetStatus}
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -186,6 +186,119 @@ describe("resetSlideGraphicsStyle", () => {
       expect(resolveSlideColors(reset, visual, "#2563eb", "#ffffff", 7)).toEqual(expectedColors);
     }
   });
+
+  it("resets a LinkedIn CTA slide back to Action close and clears pattern, media, and surface overrides", () => {
+    const customized: CarouselSlide = {
+      ...applyGraphicsStyleToSlide(
+        slide({
+          role: "body",
+          slideNumber: 7,
+          headline: "Send this to the team",
+          body: "Save this for your next launch",
+          surface: { kind: "solid", color: "#0d2818" },
+          accentOverride: "#6ee7a0",
+          selectionReason: "Selected for cta",
+          media: [
+            {
+              slotId: "hero-right",
+              assetId: "asset-1",
+              focalPoint: { x: 0.5, y: 0.5 },
+              zoom: 1,
+            },
+          ],
+        }),
+        "signal-cta"
+      ),
+      patternContent: { action: "Custom action override" },
+    };
+
+    const reset = resetSlideGraphicsStyle(customized, {
+      platform: "linkedin",
+      totalSlides: 7,
+      slideIndex: 6,
+      layoutPackId: "default",
+    });
+
+    expect(reset.templateId).toBe("cta-action-close");
+    expect(reset.role).toBe("cta");
+    expect(reset.layout).toBeUndefined();
+    expect(reset.surface).toEqual({ kind: "inherit" });
+    expect(reset.accentOverride).toBeUndefined();
+    expect(reset.patternContent).toBeUndefined();
+    expect(reset.selectionReason).toBeUndefined();
+    expect(reset.media).toBeUndefined();
+  });
+
+  it("resets a CTA slide under auto-patterns using pattern selection", () => {
+    const overridden = slide({
+      role: "body",
+      slideNumber: 7,
+      headline: "Share with your team",
+      body: "Follow for weekly playbooks",
+      templateId: "cta-action-close",
+      surface: { kind: "solid", color: "#112233" },
+      accentOverride: "#ff00aa",
+    });
+
+    const reset = resetSlideGraphicsStyle(overridden, {
+      platform: "linkedin",
+      totalSlides: 7,
+      slideIndex: 6,
+      layoutPackId: "auto-patterns",
+    });
+
+    expect(reset.templateId).toBe("signal-cta");
+    expect(reset.role).toBe("cta");
+    expect(reset.surface).toEqual({ kind: "inherit" });
+    expect(reset.accentOverride).toBeUndefined();
+    expect(reset.patternContent?.action).toBe("Follow for weekly playbooks");
+  });
+
+  it("keeps the pack CTA default when slides were added or removed from a pack-backed deck", () => {
+    const sixSlideCta = slide({
+      role: "cta",
+      slideNumber: 6,
+      templateId: "body-tool-grid-2x3",
+      layout: "grid-2x3",
+    });
+    const resetSix = resetSlideGraphicsStyle(sixSlideCta, {
+      platform: "linkedin",
+      totalSlides: 6,
+      slideIndex: 5,
+      layoutPackId: "linkedin-pm-grid",
+    });
+    expect(resetSix.templateId).toBe("cta-action-close");
+    expect(resetSix.role).toBe("cta");
+
+    const customPack = {
+      id: "pack-cta-1",
+      name: "Custom CTA Pack",
+      platform: "linkedin" as const,
+      slideTemplateIds: [
+        "hook-scroll-cover",
+        "body-narrative-default",
+        "signal-cta",
+      ],
+      slideRoles: ["cover", "body", "cta"] as Array<CarouselSlide["role"]>,
+      createdAt: "2026-11-25T00:00:00.000Z",
+      catalogVersion: "1.0",
+    };
+    const eightSlideCta = slide({
+      role: "cta",
+      slideNumber: 8,
+      templateId: "cta-action-close",
+      body: "Follow for weekly playbooks",
+    });
+    const resetEight = resetSlideGraphicsStyle(eightSlideCta, {
+      platform: "linkedin",
+      totalSlides: 8,
+      slideIndex: 7,
+      layoutPackId: "user-pack:pack-cta-1",
+      userPacks: [customPack],
+    });
+    expect(resetEight.templateId).toBe("signal-cta");
+    expect(resetEight.role).toBe("cta");
+  });
 });
 
 describe("applyLayoutPackToCarousel", () => {

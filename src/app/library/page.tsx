@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CalendarClock, Loader2, Palette, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,15 +22,25 @@ import {
   VisualTemplate,
 } from "@/lib/types";
 
-export default function LibraryPage() {
+const VALID_TABS = new Set(["drafts", "queue", "templates", "packs"]);
+
+function LibraryContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab");
   const [drafts, setDrafts] = useState<ContentDraft[]>([]);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
+  const [postsError, setPostsError] = useState<string | null>(null);
   const [templates, setTemplates] = useState<VisualTemplate[]>([]);
   const [layoutPacks, setLayoutPacks] = useState<UserLayoutPack[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedTab, setSelectedTab] = useState<string | null>(null);
+  const activeTab =
+    selectedTab ??
+    (initialTab && VALID_TABS.has(initialTab) ? initialTab : "drafts");
 
   async function loadAll() {
     setLoading(true);
+    setPostsError(null);
     try {
       const [dRes, pRes, tRes, packRes] = await Promise.all([
         fetch("/api/drafts"),
@@ -41,9 +52,12 @@ export default function LibraryPage() {
         const d = await dRes.json();
         setDrafts(d.drafts || []);
       }
+      const p = await pRes.json().catch(() => null);
       if (pRes.ok) {
-        const p = await pRes.json();
-        setPosts(p.posts || []);
+        setPosts(p?.posts || []);
+      } else {
+        setPosts([]);
+        setPostsError(p?.error || "Could not load Buffer scheduled posts.");
       }
       if (tRes.ok) {
         const t = await tRes.json();
@@ -101,7 +115,7 @@ export default function LibraryPage() {
           Loading library...
         </div>
       ) : (
-        <Tabs defaultValue="drafts">
+        <Tabs value={activeTab} onValueChange={(v) => v && setSelectedTab(v)}>
           <TabsList>
             <TabsTrigger value="drafts">
               Saved Drafts ({drafts.length})
@@ -179,7 +193,18 @@ export default function LibraryPage() {
           </TabsContent>
 
           <TabsContent value="queue" className="pt-4 space-y-3">
-            {posts.length === 0 ? (
+            {postsError ? (
+              <Card>
+                <CardContent className="py-8 text-center space-y-2">
+                  <p role="alert" className="text-sm text-destructive">
+                    {postsError}
+                  </p>
+                  <Link href="/settings" className="text-xs underline">
+                    Check Buffer settings
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : posts.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
                   No posts queued in Buffer yet.
@@ -278,5 +303,20 @@ export default function LibraryPage() {
         </Tabs>
       )}
     </div>
+  );
+}
+
+export default function LibraryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 flex items-center justify-center text-sm text-muted-foreground gap-2">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading library...
+        </div>
+      }
+    >
+      <LibraryContent />
+    </Suspense>
   );
 }

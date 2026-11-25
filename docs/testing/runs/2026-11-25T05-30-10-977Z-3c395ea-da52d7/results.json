@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "startedAt": "2026-11-25T05:30:10.977Z",
+  "commit": "3c395ea87d669d92729fa13e8cc60af3a4b0ed2f",
+  "branch": "",
+  "inputFingerprint": "3cb74d82f3ba607f94b21cf497d6a475254ba1aa9cc8a3de695a7a2ab1b9420f",
+  "status": "failed",
+  "preflight": {
+    "status": "passed"
+  },
+  "automated": {
+    "vitest": {
+      "status": "passed",
+      "exitCode": 0
+    },
+    "playwright": {
+      "status": "failed",
+      "exitCode": 1
+    }
+  },
+  "desktopCases": [
+    {
+      "id": "D01",
+      "title": "Open editor",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D02",
+      "title": "Duplicate slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D03",
+      "title": "Move slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D04",
+      "title": "Delete slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D05",
+      "title": "Insert slide",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D06",
+      "title": "Slide limit",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D07",
+      "title": "Required image guard",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D08",
+      "title": "Long-copy guard",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D09",
+      "title": "Image crop controls",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D10",
+      "title": "Chinese PDF export",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D11",
+      "title": "Native image upload",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D12",
+      "title": "Font persistence",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D13",
+      "title": "Reference approval",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D14",
+      "title": "Brief creation",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D15",
+      "title": "Complete PNG export",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    },
+    {
+      "id": "D16",
+      "title": "OpenRouter settings",
+      "status": "not_run",
+      "observed": "",
+      "evidence": []
+    }
+  ],
+  "notes": [],
+  "automatedFinishedAt": "2026-11-25T05:31:20.833Z"
+}

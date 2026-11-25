@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BufferApiError, verifyBufferToken } from "@/lib/buffer";
 import { rejectNonJson } from "@/lib/json-body";
 import { updateBufferConnection } from "@/lib/store";
 import { BufferConnection } from "@/lib/types";
@@ -43,10 +44,12 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      const trimmedToken = body.accessToken.trim();
+      const verified = await verifyBufferToken(trimmedToken);
       const connection = await updateBufferConnection({
         mode: "token",
-        accessToken: body.accessToken.trim(),
-        organizationName: "Buffer Personal Token",
+        accessToken: trimmedToken,
+        organizationName: verified.organizationName,
         connectedAt: new Date().toISOString(),
       });
       return NextResponse.json({ connection: publicConnection(connection) });
@@ -54,6 +57,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err) {
+    if (err instanceof BufferApiError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("Buffer connect error:", err);
     return NextResponse.json(
       { error: "Failed to update Buffer connection." },

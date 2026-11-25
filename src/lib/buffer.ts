@@ -10,6 +10,46 @@ import {
   ScheduledPost,
 } from "./types";
 
+export const BUFFER_GRAPHQL_ENDPOINT = "https://api.buffer.com";
+
+export class BufferApiError extends Error {
+  status: number;
+
+  constructor(message: string, status = 502) {
+    super(message);
+    this.name = "BufferApiError";
+    this.status = status;
+  }
+}
+
+interface GraphqlOrganization {
+  id: string;
+  name?: string | null;
+}
+
+interface GraphqlChannel {
+  id: string;
+  name?: string | null;
+  displayName?: string | null;
+  service: string;
+  avatar?: string | null;
+  timezone?: string | null;
+}
+
+interface GraphqlPostNode {
+  id: string;
+  text?: string | null;
+  dueAt?: string | null;
+  createdAt?: string | null;
+  channelId?: string | null;
+  status?: string | null;
+}
+
+interface BufferGraphqlResponse<T> {
+  data?: T;
+  errors?: Array<{ message?: string }>;
+}
+
 const MOCK_CHANNELS: BufferChannel[] = [
   {
     id: "mock-ig-1",
@@ -27,6 +67,240 @@ const MOCK_CHANNELS: BufferChannel[] = [
   },
 ];
 
+function bufferEndpoint(): string {
+  return process.env.BUFFER_API_URL?.trim() || BUFFER_GRAPHQL_ENDPOINT;
+}
+
+function isPublicHttpUrl(raw: string | undefined): raw is string {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host !== "localhost" &&
+      host !== "127.0.0.1" &&
+      host !== "::1" &&
+      !host.endsWith(".local")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeScheduledAtIso(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    throw new BufferApiError(
+      "Choose a date and time before scheduling a custom post.",
+      400
+    );
+  }
+  const timestamp = Date.parse(trimmed);
+  if (Number.isNaN(timestamp)) {
+    throw new BufferApiError("Enter a valid scheduled date and time.", 400);
+  }
+  return new Date(timestamp).toISOString();
+}
+
+async function bufferGraphql<T>(
+  token: string,
+  query: string,
+  variables?: Record<string, unknown>
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(bufferEndpoint(), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(variables ? { query, variables } : { query }),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch (err) {
+    throw new BufferApiError(
+      err instanceof Error && err.name === "TimeoutError"
+        ? "Buffer API timed out. Try again in a moment."
+        : "Could not reach Buffer API. Check your network connection and try again.",
+      502
+    );
+  }
+
+  let payload: BufferGraphqlResponse<T> | null = null;
+  try {
+    payload = (await res.json()) as BufferGraphqlResponse<T>;
+  } catch {
+    payload = null;
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    throw new BufferApiError(
+      payload?.errors?.[0]?.message ||
+        "Buffer rejected your access token. Generate a new API key in Buffer Settings > API and reconnect.",
+      401
+    );
+  }
+
+  if (!res.ok) {
+    throw new BufferApiError(
+      payload?.errors?.[0]?.message ||
+        `Buffer API returned HTTP ${res.status}.`,
+      res.status >= 400 && res.status < 500 ? res.status : 502
+    );
+  }
+
+  if (payload?.errors?.length) {
+    const message =
+      payload.errors
+        .map((e) => e.message)
+        .filter(Boolean)
+        .join("; ") || "Buffer API returned an error.";
+    throw new BufferApiError(
+      message,
+      /unauthor|auth|token|forbid/i.test(message) ? 401 : 502
+    );
+  }
+
+  if (!payload?.data) {
+    throw new BufferApiError("Buffer API returned an empty response.", 502);
+  }
+
+  return payload.data;
+}
+
+const GET_ORGANIZATIONS_QUERY = `
+  query GetOrganizations {
+    account {
+      organizations {
+        id
+        name
+      }
+    }
+  }
+`;
+
+const GET_CHANNELS_QUERY = `
+  query GetChannels($input: ChannelsInput!) {
+    channels(input: $input) {
+      id
+      name
+      displayName
+      service
+      avatar
+      timezone
+    }
+  }
+`;
+
+const GET_POSTS_QUERY = `
+  query GetPosts($input: PostsInput!) {
+    posts(first: 25, input: $input) {
+      edges {
+        node {
+          id
+          text
+          dueAt
+          createdAt
+          channelId
+          status
+        }
+      }
+    }
+  }
+`;
+
+const CREATE_POST_MUTATION = `
+  mutation CreatePost($input: CreatePostInput!) {
+    createPost(input: $input) {
+      ... on PostActionSuccess {
+        post {
+          id
+          text
+          dueAt
+          status
+        }
+      }
+      ... on InvalidInputError {
+        message
+      }
+      ... on LimitReachedError {
+        message
+      }
+      ... on UnexpectedError {
+        message
+      }
+      ... on MutationError {
+        message
+      }
+    }
+  }
+`;
+
+async function fetchOrganizations(token: string): Promise<GraphqlOrganization[]> {
+  const data = await bufferGraphql<{
+    account?: { organizations?: GraphqlOrganization[] | null } | null;
+  }>(token, GET_ORGANIZATIONS_QUERY);
+  return data.account?.organizations ?? [];
+}
+
+function normalizeService(
+  service: string | undefined
+): "instagram" | "linkedin" | null {
+  const lower = service?.trim().toLowerCase();
+  if (lower === "instagram" || lower === "linkedin") {
+    return lower;
+  }
+  return null;
+}
+
+async function fetchLiveOrganizationsAndChannels(token: string): Promise<{
+  organizations: GraphqlOrganization[];
+  channels: Array<BufferChannel & { organizationId: string }>;
+}> {
+  const organizations = await fetchOrganizations(token);
+  const allChannels: Array<BufferChannel & { organizationId: string }> = [];
+
+  await Promise.all(
+    organizations.map(async (org) => {
+      const data = await bufferGraphql<{
+        channels?: GraphqlChannel[] | null;
+      }>(token, GET_CHANNELS_QUERY, {
+        input: { organizationId: org.id },
+      });
+
+      for (const ch of data.channels ?? []) {
+        const service = normalizeService(ch.service);
+        if (!service) continue;
+        allChannels.push({
+          id: ch.id,
+          service,
+          formattedUsername: ch.displayName || ch.name || ch.id,
+          avatar: ch.avatar || undefined,
+          timezone: ch.timezone || "UTC",
+          isMock: false,
+          organizationId: org.id,
+        });
+      }
+    })
+  );
+
+  return { organizations, channels: allChannels };
+}
+
+export async function verifyBufferToken(
+  token: string
+): Promise<{ organizationName: string }> {
+  const organizations = await fetchOrganizations(token);
+  const firstName = organizations[0]?.name?.trim();
+  return {
+    organizationName: firstName || "Buffer Personal Token",
+  };
+}
+
 export function isBufferOAuthConfigured(): boolean {
   return Boolean(
     process.env.BUFFER_CLIENT_ID && process.env.BUFFER_CLIENT_SECRET
@@ -42,7 +316,12 @@ export async function getActiveBufferToken(): Promise<string | undefined> {
   ) {
     return store.bufferConnection.accessToken;
   }
-  return process.env.BUFFER_ACCESS_TOKEN || undefined;
+  if (store.bufferConnection.mode === "disconnected") {
+    return process.env.BUFFER_ACCESS_TOKEN || undefined;
+  }
+  return store.bufferConnection.mode === "demo"
+    ? undefined
+    : process.env.BUFFER_ACCESS_TOKEN || undefined;
 }
 
 export async function listBufferChannels(): Promise<{
@@ -57,40 +336,18 @@ export async function listBufferChannels(): Promise<{
   }
 
   if (token && store.bufferConnection.mode !== "demo") {
-    try {
-      const res = await fetch(
-        `https://api.bufferapp.com/1/profiles.json?access_token=${encodeURIComponent(token)}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
-      if (res.ok) {
-        const profiles = (await res.json()) as Array<{
-          id: string;
-          service: string;
-          formatted_username?: string;
-          service_username?: string;
-          avatar?: string;
-          timezone?: string;
-        }>;
-        const mapped: BufferChannel[] = profiles
-          .filter(
-            (p) => p.service === "instagram" || p.service === "linkedin"
-          )
-          .map((p) => ({
-            id: p.id,
-            service: p.service as "instagram" | "linkedin",
-            formattedUsername:
-              p.formatted_username || p.service_username || p.id,
-            avatar: p.avatar,
-            timezone: p.timezone || "UTC",
-            isMock: false,
-          }));
-        if (mapped.length > 0) {
-          return { channels: mapped, isMock: false };
-        }
-      }
-    } catch {
-      // Fall back to demo channels if live API is unreachable
-    }
+    const { channels } = await fetchLiveOrganizationsAndChannels(token);
+    return {
+      channels: channels.map((ch) => ({
+        id: ch.id,
+        service: ch.service,
+        formattedUsername: ch.formattedUsername,
+        avatar: ch.avatar,
+        timezone: ch.timezone,
+        isMock: ch.isMock,
+      })),
+      isMock: false,
+    };
   }
 
   return { channels: MOCK_CHANNELS, isMock: true };
@@ -104,53 +361,72 @@ export async function listBufferPosts(): Promise<{
   const token = await getActiveBufferToken();
 
   if (token && store.bufferConnection.mode !== "demo") {
-    try {
-      const { channels, isMock } = await listBufferChannels();
-      if (!isMock && channels.length > 0) {
-        const allPosts: ScheduledPost[] = [];
-        await Promise.all(
-          channels.map(async (ch) => {
-            const res = await fetch(
-              `https://api.bufferapp.com/1/profiles/${encodeURIComponent(ch.id)}/updates/pending.json?access_token=${encodeURIComponent(token)}`,
-              { signal: AbortSignal.timeout(8000) }
-            );
-            if (res.ok) {
-              const data = (await res.json()) as {
-                updates?: Array<{
-                  id: string;
-                  text?: string;
-                  scheduled_at?: number;
-                  created_at?: number;
-                }>;
-              };
-              for (const u of data.updates || []) {
-                allPosts.push({
-                  id: u.id,
-                  format:
-                    ch.service === "linkedin" ? "li_carousel" : "ig_carousel",
-                  channelId: ch.id,
-                  channelName: ch.formattedUsername,
-                  service: ch.service,
-                  text: u.text || "",
-                  mode: u.scheduled_at ? "customScheduled" : "addToQueue",
-                  scheduledAt: u.scheduled_at
-                    ? new Date(u.scheduled_at * 1000).toISOString()
-                    : undefined,
-                  status: "queued",
-                  createdAt: u.created_at
-                    ? new Date(u.created_at * 1000).toISOString()
-                    : new Date().toISOString(),
-                  isMock: false,
-                });
-              }
-            }
-          })
-        );
-        return { posts: allPosts, isMock: false };
-      }
-    } catch {
-      // Fall back to local mock queue
+    const { organizations, channels } =
+      await fetchLiveOrganizationsAndChannels(token);
+    if (channels.length === 0) {
+      return { posts: [], isMock: false };
     }
+
+    const channelById = new Map(channels.map((ch) => [ch.id, ch]));
+    const allPosts: ScheduledPost[] = [];
+
+    await Promise.all(
+      organizations.map(async (org) => {
+        const orgChannelIds = channels
+          .filter((ch) => ch.organizationId === org.id)
+          .map((ch) => ch.id);
+        if (orgChannelIds.length === 0) return;
+
+        const data = await bufferGraphql<{
+          posts?: { edges?: Array<{ node?: GraphqlPostNode | null }> | null } | null;
+        }>(token, GET_POSTS_QUERY, {
+          input: {
+            organizationId: org.id,
+            sort: [
+              { field: "dueAt", direction: "desc" },
+              { field: "createdAt", direction: "desc" },
+            ],
+            filter: {
+              status: ["scheduled"],
+              channelIds: orgChannelIds,
+            },
+          },
+        });
+
+        for (const edge of data.posts?.edges ?? []) {
+          const node = edge?.node;
+          if (!node?.id) continue;
+          const ch = node.channelId ? channelById.get(node.channelId) : undefined;
+          const service = ch?.service ?? "linkedin";
+          allPosts.push({
+            id: node.id,
+            format: service === "linkedin" ? "li_carousel" : "ig_carousel",
+            channelId: ch?.id ?? node.channelId ?? "",
+            channelName: ch?.formattedUsername ?? "Buffer Channel",
+            service,
+            text: node.text || "",
+            mode: node.dueAt ? "customScheduled" : "addToQueue",
+            scheduledAt: node.dueAt || undefined,
+            status:
+              node.status === "sent"
+                ? "sent"
+                : node.dueAt
+                  ? "scheduled"
+                  : "queued",
+            createdAt:
+              node.createdAt || node.dueAt || new Date().toISOString(),
+            isMock: false,
+          });
+        }
+      })
+    );
+
+    allPosts.sort(
+      (a, b) =>
+        Date.parse(b.scheduledAt || b.createdAt) -
+        Date.parse(a.scheduledAt || a.createdAt)
+    );
+    return { posts: allPosts, isMock: false };
   }
 
   return { posts: store.mockQueue, isMock: true };
@@ -169,92 +445,107 @@ export async function scheduleBufferPost(params: {
 }): Promise<{ post: ScheduledPost; isMock: boolean }> {
   const store = await readStore();
   const token = await getActiveBufferToken();
-  const { channels } = await listBufferChannels();
-  const channel =
-    channels.find((c) => c.id === params.channelId) || MOCK_CHANNELS[0];
+  const normalizedScheduledAt =
+    params.mode === "customScheduled"
+      ? normalizeScheduledAtIso(params.scheduledAt)
+      : undefined;
 
   const absoluteMediaUrl =
     params.mediaUrl && params.mediaUrl.startsWith("/") && params.publicOrigin
       ? `${params.publicOrigin}${params.mediaUrl}`
       : params.mediaUrl;
 
-  if (token && store.bufferConnection.mode !== "demo" && !channel.isMock) {
-    try {
-      const form = new URLSearchParams();
-      form.append("access_token", token);
-      form.append("profile_ids[]", params.channelId);
-      form.append("text", params.text);
-      if (absoluteMediaUrl && /^https?:\/\//i.test(absoluteMediaUrl)) {
-        if (params.format === "reel") {
-          form.append("media[video]", absoluteMediaUrl);
-        } else {
-          form.append("media[photo]", absoluteMediaUrl);
-        }
-      }
-      if (params.mode === "shareNow") {
-        form.append("now", "true");
-      } else if (params.mode === "customScheduled" && params.scheduledAt) {
-        form.append("scheduled_at", params.scheduledAt);
-      }
-
-      const res = await fetch(
-        "https://api.bufferapp.com/1/updates/create.json",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: form.toString(),
-          signal: AbortSignal.timeout(8000),
-        }
+  if (token && store.bufferConnection.mode !== "demo") {
+    const { channels } = await listBufferChannels();
+    const channel = channels.find((c) => c.id === params.channelId);
+    if (!channel || channel.isMock) {
+      throw new BufferApiError(
+        "Selected Buffer channel was not found in your connected Buffer workspace. Reopen the dialog to refresh channels.",
+        400
       );
+    }
 
-      if (res.ok) {
-        const created = (await res.json()) as {
-          updates?: Array<{ id: string }>;
-        };
-        const post: ScheduledPost = {
-          id: created.updates?.[0]?.id || `buf-${Date.now()}`,
-          draftId: params.draftId,
-          format: params.format,
-          channelId: channel.id,
-          channelName: channel.formattedUsername,
-          service: channel.service,
-          text: params.text,
-          mediaUrl: params.mediaUrl,
-          mediaFileName: params.mediaFileName,
-          mode: params.mode,
-          scheduledAt: params.scheduledAt,
-          status:
+    const input: Record<string, unknown> = {
+      channelId: channel.id,
+      text: params.text,
+      schedulingType: "automatic",
+      mode: params.mode,
+    };
+
+    if (params.mode === "customScheduled" && normalizedScheduledAt) {
+      input.dueAt = normalizedScheduledAt;
+    }
+
+    if (isPublicHttpUrl(absoluteMediaUrl)) {
+      input.assets =
+        params.format === "reel"
+          ? [{ video: { url: absoluteMediaUrl } }]
+          : [{ image: { url: absoluteMediaUrl } }];
+    }
+
+    const data = await bufferGraphql<{
+      createPost?: {
+        post?: {
+          id: string;
+          text?: string | null;
+          dueAt?: string | null;
+          status?: string | null;
+        } | null;
+        message?: string | null;
+      } | null;
+    }>(token, CREATE_POST_MUTATION, { input });
+
+    const created = data.createPost;
+    if (!created?.post) {
+      throw new BufferApiError(
+        created?.message || "Buffer could not schedule this post.",
+        400
+      );
+    }
+
+    const post: ScheduledPost = {
+      id: created.post.id,
+      draftId: params.draftId,
+      format: params.format,
+      channelId: channel.id,
+      channelName: channel.formattedUsername,
+      service: channel.service,
+      text: params.text,
+      mediaUrl: params.mediaUrl,
+      mediaFileName: params.mediaFileName,
+      mode: params.mode,
+      scheduledAt: created.post.dueAt || normalizedScheduledAt,
+      status:
+        params.mode === "shareNow"
+          ? "sent"
+          : params.mode === "customScheduled"
+            ? "scheduled"
+            : "queued",
+      createdAt: new Date().toISOString(),
+      isMock: false,
+    };
+
+    if (params.draftId) {
+      const draft = store.drafts.find((d) => d.id === params.draftId);
+      if (draft) {
+        await upsertDraft({
+          ...draft,
+          bufferStatus:
             params.mode === "shareNow"
-              ? "sent"
+              ? "published"
               : params.mode === "customScheduled"
                 ? "scheduled"
                 : "queued",
-          createdAt: new Date().toISOString(),
-          isMock: false,
-        };
-
-        if (params.draftId) {
-          const draft = store.drafts.find((d) => d.id === params.draftId);
-          if (draft) {
-            await upsertDraft({
-              ...draft,
-              bufferStatus:
-                params.mode === "shareNow"
-                  ? "published"
-                  : params.mode === "customScheduled"
-                    ? "scheduled"
-                    : "queued",
-              updatedAt: new Date().toISOString(),
-            });
-          }
-        }
-
-        return { post, isMock: false };
+          updatedAt: new Date().toISOString(),
+        });
       }
-    } catch {
-      // Fall back to local mock queue
     }
+
+    return { post, isMock: false };
   }
+
+  const channel =
+    MOCK_CHANNELS.find((c) => c.id === params.channelId) || MOCK_CHANNELS[0];
 
   const mockPost: ScheduledPost = {
     id: `mock-post-${Date.now()}`,
@@ -267,7 +558,7 @@ export async function scheduleBufferPost(params: {
     mediaUrl: params.mediaUrl,
     mediaFileName: params.mediaFileName,
     mode: params.mode,
-    scheduledAt: params.scheduledAt,
+    scheduledAt: normalizedScheduledAt,
     status:
       params.mode === "shareNow"
         ? "sent"

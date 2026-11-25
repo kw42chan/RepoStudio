@@ -25,6 +25,7 @@ interface SlideSurfaceControlsProps {
   secondaryColor: string;
   template: VisualTemplate;
   isFirst: boolean;
+  resetSignal?: number;
   onChange: (patch: Pick<CarouselSlide, "surface" | "accentOverride">) => void;
   onCopyFromFirst: () => void;
   onApplyToAll: () => void;
@@ -47,6 +48,7 @@ export function SlideSurfaceControls({
   secondaryColor,
   template,
   isFirst,
+  resetSignal = 0,
   onChange,
   onCopyFromFirst,
   onApplyToAll,
@@ -198,6 +200,7 @@ export function SlideSurfaceControls({
         label="Accent"
         value={slide.accentOverride ?? ""}
         placeholder={EDWARD_PLACEHOLDER_ACCENT(fallbackSecondary)}
+        resetSignal={resetSignal}
         onChange={setAccent}
       />
 
@@ -258,17 +261,19 @@ function ColorField({
   label,
   value,
   placeholder,
+  resetSignal = 0,
   onChange,
 }: {
   label: string;
   value: string;
   placeholder?: string;
+  resetSignal?: number;
   onChange: (color: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     setDraft(value);
-  }, [value]);
+  }, [value, resetSignal]);
   const swatch = colorInputValue(draft || placeholder, "#1a1918");
   return (
     <div className="space-y-1">

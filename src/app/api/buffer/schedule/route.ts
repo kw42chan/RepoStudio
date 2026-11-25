@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { scheduleBufferPost } from "@/lib/buffer";
+import { BufferApiError, scheduleBufferPost } from "@/lib/buffer";
 import { rejectNonJson } from "@/lib/json-body";
 import { requireViewer } from "@/lib/viewer";
 
@@ -36,6 +36,9 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json(result);
   } catch (err) {
+    if (err instanceof BufferApiError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("Buffer schedule error:", err);
     return NextResponse.json(
       { error: "Failed to schedule post to Buffer." },

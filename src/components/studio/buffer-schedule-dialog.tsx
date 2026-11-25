@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, PlugZap, Send } from "lucide-react";
 import {
@@ -39,6 +40,12 @@ interface BufferScheduleDialogProps {
   onScheduled?: (post: ScheduledPost) => void;
 }
 
+const DELIVERY_MODE_ITEMS: Array<{ value: BufferScheduleMode; label: string }> = [
+  { value: "addToQueue", label: "Add to Queue" },
+  { value: "shareNow", label: "Share Now" },
+  { value: "customScheduled", label: "Custom Date & Time" },
+];
+
 export function BufferScheduleDialog({
   open,
   onOpenChange,
@@ -50,7 +57,9 @@ export function BufferScheduleDialog({
   onScheduled,
 }: BufferScheduleDialogProps) {
   const [channels, setChannels] = useState<BufferChannel[]>([]);
+  const [connectionMode, setConnectionMode] = useState<string>("disconnected");
   const [oauthConfigured, setOauthConfigured] = useState(false);
+  const [channelError, setChannelError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -70,6 +79,7 @@ export function BufferScheduleDialog({
 
   async function loadChannels() {
     setLoading(true);
+    setChannelError(null);
     try {
       const [statusRes, chRes] = await Promise.all([
         fetch("/api/buffer/status"),
@@ -78,17 +88,32 @@ export function BufferScheduleDialog({
       if (statusRes.ok) {
         const s = await statusRes.json();
         setOauthConfigured(Boolean(s.oauthConfigured));
+        setConnectionMode(s.connection?.mode || "disconnected");
       }
-      if (chRes.ok) {
-        const data = (await chRes.json()) as { channels: BufferChannel[] };
-        setChannels(data.channels);
-        const preferredService =
-          format === "li_carousel" ? "linkedin" : "instagram";
-        const match =
-          data.channels.find((c) => c.service === preferredService) ||
-          data.channels[0];
-        if (match) setChannelId(match.id);
+      const data = (await chRes.json().catch(() => null)) as {
+        channels?: BufferChannel[];
+        error?: string;
+      } | null;
+      if (!chRes.ok) {
+        setChannels([]);
+        setChannelId("");
+        setChannelError(
+          data?.error || "Could not load your Buffer channels. Check Settings."
+        );
+        return;
       }
+      const nextChannels = data?.channels ?? [];
+      setChannels(nextChannels);
+      const preferredService =
+        format === "li_carousel" ? "linkedin" : "instagram";
+      const match =
+        nextChannels.find((c) => c.service === preferredService) ||
+        nextChannels[0];
+      setChannelId(match ? match.id : "");
+    } catch {
+      setChannels([]);
+      setChannelId("");
+      setChannelError("Could not reach Buffer channels endpoint.");
     } finally {
       setLoading(false);
     }
@@ -96,9 +121,9 @@ export function BufferScheduleDialog({
 
   useEffect(() => {
     if (open) {
-      loadChannels();
+      void loadChannels();
     }
-  }, [open]);
+  }, [open, format]);
 
   async function handleOneClickConnect() {
     if (oauthConfigured) {
@@ -120,6 +145,21 @@ export function BufferScheduleDialog({
 
   async function handleSubmit() {
     if (!channelId) return;
+    if (mode === "customScheduled" && !scheduledAt.trim()) {
+      setError("Choose a date and time for custom scheduling.");
+      return;
+    }
+
+    let scheduledAtIso: string | undefined;
+    if (mode === "customScheduled") {
+      const parsed = new Date(scheduledAt);
+      if (Number.isNaN(parsed.getTime())) {
+        setError("Enter a valid scheduled date and time.");
+        return;
+      }
+      scheduledAtIso = parsed.toISOString();
+    }
+
     setError(null);
     setSubmitting(true);
     try {
@@ -134,7 +174,7 @@ export function BufferScheduleDialog({
           mediaUrl,
           mediaFileName,
           mode,
-          scheduledAt: mode === "customScheduled" ? scheduledAt : undefined,
+          scheduledAt: scheduledAtIso,
         }),
       });
       const data = await res.json();
@@ -149,6 +189,14 @@ export function BufferScheduleDialog({
       setSubmitting(false);
     }
   }
+
+  const channelItems = channels.map((ch) => ({
+    value: ch.id,
+    label: `${ch.formattedUsername} (${ch.service})${ch.isMock ? " [Demo]" : ""}`,
+  }));
+
+  const isLiveConnected =
+    connectionMode === "token" || connectionMode === "oauth";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -166,27 +214,70 @@ export function BufferScheduleDialog({
             <Loader2 className="h-4 w-4 animate-spin" />
             Checking Buffer channels...
           </div>
-        ) : channels.length === 0 ? (
-          <div className="rounded-lg border p-5 text-center space-y-3">
-            <p className="text-sm font-medium">
-              Buffer is not connected yet
+        ) : channelError ? (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-center space-y-3">
+            <p className="text-sm font-medium text-destructive">
+              Could not load Buffer channels
             </p>
-            <p className="text-xs text-muted-foreground">
-              Connect in one click—no manual API key copying needed.
-            </p>
-            <Button
-              onClick={handleOneClickConnect}
-              disabled={connecting}
-              className="gap-2"
-            >
-              <PlugZap className="h-4 w-4" />
-              {connecting
-                ? "Connecting..."
-                : oauthConfigured
-                  ? "Connect with Buffer"
-                  : "One-Click Connect Buffer"}
-            </Button>
+            <p className="text-xs text-muted-foreground">{channelError}</p>
+            <div className="flex items-center justify-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => void loadChannels()}>
+                Retry
+              </Button>
+              <Link href="/settings" onClick={() => onOpenChange(false)}>
+                <Button size="sm">Open Settings</Button>
+              </Link>
+            </div>
           </div>
+        ) : channels.length === 0 ? (
+          isLiveConnected ? (
+            <div className="rounded-lg border p-5 text-center space-y-3">
+              <p className="text-sm font-medium">
+                No Instagram or LinkedIn channels found in Buffer
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Connect an Instagram or LinkedIn channel in your Buffer
+                workspace, then retry.
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => void loadChannels()}>
+                  Refresh channels
+                </Button>
+                <Link href="/settings" onClick={() => onOpenChange(false)}>
+                  <Button variant="secondary" size="sm">
+                    Buffer Settings
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border p-5 text-center space-y-3">
+              <p className="text-sm font-medium">
+                Buffer is not connected yet
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Connect in one click—or paste your Buffer API key in Settings to
+                schedule directly to your live Buffer queue.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  onClick={handleOneClickConnect}
+                  disabled={connecting}
+                  className="gap-2"
+                >
+                  <PlugZap className="h-4 w-4" />
+                  {connecting
+                    ? "Connecting..."
+                    : oauthConfigured
+                      ? "Connect with Buffer"
+                      : "One-Click Connect Demo Buffer"}
+                </Button>
+                <Link href="/settings" onClick={() => onOpenChange(false)}>
+                  <Button variant="outline">Connect Live Buffer Token</Button>
+                </Link>
+              </div>
+            </div>
+          )
         ) : result ? (
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium text-sm">
@@ -204,20 +295,46 @@ export function BufferScheduleDialog({
                 ? ` • ${new Date(result.scheduledAt).toLocaleString()}`
                 : ""}
             </p>
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => onOpenChange(false)}
-            >
-              Done
-            </Button>
+            {result.isMock && (
+              <p className="text-xs text-muted-foreground">
+                Saved to the local Demo Buffer Queue. Connect your Buffer API
+                key in{" "}
+                <Link
+                  href="/settings"
+                  className="underline"
+                  onClick={() => onOpenChange(false)}
+                >
+                  Settings
+                </Link>{" "}
+                to send posts to your live Buffer account.
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Link
+                href="/library?tab=queue"
+                className="flex-1"
+                onClick={() => onOpenChange(false)}
+              >
+                <Button className="w-full">View Buffer Queue</Button>
+              </Link>
+              <Button
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+              >
+                Done
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Buffer Channel</Label>
-              <Select value={channelId} onValueChange={(v) => v && setChannelId(v)}>
-                <SelectTrigger>
+              <Select
+                items={channelItems}
+                value={channelId}
+                onValueChange={(v) => v && setChannelId(v)}
+              >
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -235,18 +352,19 @@ export function BufferScheduleDialog({
               <div className="space-y-1.5">
                 <Label>Delivery Mode</Label>
                 <Select
+                  items={DELIVERY_MODE_ITEMS}
                   value={mode}
-                  onValueChange={(v) => setMode(v as BufferScheduleMode)}
+                  onValueChange={(v) => v && setMode(v as BufferScheduleMode)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="addToQueue">Add to Queue</SelectItem>
-                    <SelectItem value="shareNow">Share Now</SelectItem>
-                    <SelectItem value="customScheduled">
-                      Custom Date & Time
-                    </SelectItem>
+                    {DELIVERY_MODE_ITEMS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -297,7 +415,10 @@ export function BufferScheduleDialog({
             )}
 
             {error && (
-              <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
+              <p
+                role="alert"
+                className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2"
+              >
                 {error}
               </p>
             )}
@@ -305,7 +426,11 @@ export function BufferScheduleDialog({
             <Button
               className="w-full gap-2"
               onClick={handleSubmit}
-              disabled={submitting || !text.trim()}
+              disabled={
+                submitting ||
+                !text.trim() ||
+                (mode === "customScheduled" && !scheduledAt.trim())
+              }
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

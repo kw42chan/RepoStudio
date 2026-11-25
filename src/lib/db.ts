@@ -3,22 +3,45 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
+const globalDb = globalThis as typeof globalThis & {
+  __repostudioPgPools?: Map<string, pg.Pool>;
+  __repostudioPglite?: Map<string, Promise<PGlite>>;
+};
+
+function pgPools(): Map<string, pg.Pool> {
+  globalDb.__repostudioPgPools ??= new Map<string, pg.Pool>();
+  return globalDb.__repostudioPgPools;
+}
+
+function localDbs(): Map<string, Promise<PGlite>> {
+  globalDb.__repostudioPglite ??= new Map<string, Promise<PGlite>>();
+  return globalDb.__repostudioPglite;
+}
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = []
 ): Promise<T[]> {
+  const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    const pools = pgPools();
+    let pool = pools.get(databaseUrl);
+    if (!pool) {
+      pool = new pg.Pool({ connectionString: databaseUrl, max: 5 });
+      pools.set(databaseUrl, pool);
+    }
     return (await pool.query(text, params)).rows as T[];
   }
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
-    throw error;
-  });
+  const key = localFileDir();
+  const dbs = localDbs();
+  let local = dbs.get(key);
+  if (!local) {
+    local = startLocal(key).catch((error: unknown) => {
+      dbs.delete(key);
+      throw error;
+    });
+    dbs.set(key, local);
+  }
   return (await (await local).query<T>(text, params)).rows;
 }
 
@@ -41,8 +64,7 @@ async function canWriteDirectory(dir: string): Promise<boolean> {
   }
 }
 
-async function startLocal(): Promise<PGlite> {
-  const fileDir = localFileDir();
+async function startLocal(fileDir: string): Promise<PGlite> {
   if (await canWriteDirectory(fileDir)) {
     try {
       return await openLocal(fileDir);

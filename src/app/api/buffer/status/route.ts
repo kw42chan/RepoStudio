@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isBufferOAuthConfigured } from "@/lib/buffer";
+import { publicBufferOAuthSettings } from "@/lib/buffer-settings";
 import { readStore } from "@/lib/store";
 import { requireViewer } from "@/lib/viewer";
 
 export async function GET(req: NextRequest) {
   const viewer = await requireViewer(req);
   if (viewer) return viewer;
-  const store = await readStore();
+  const [store, oauth] = await Promise.all([
+    readStore(),
+    publicBufferOAuthSettings(),
+  ]);
   return NextResponse.json({
     connection: {
       mode: store.bufferConnection.mode,
@@ -16,7 +19,8 @@ export async function GET(req: NextRequest) {
         store.bufferConnection.accessToken || process.env.BUFFER_ACCESS_TOKEN
       ),
     },
-    oauthConfigured: isBufferOAuthConfigured(),
+    oauthConfigured: oauth.configured,
+    oauth,
     envTokenConfigured: Boolean(process.env.BUFFER_ACCESS_TOKEN),
   });
 }

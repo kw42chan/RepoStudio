@@ -18,7 +18,7 @@ import {
 import { WRITING_STYLES } from "./presets";
 import {
   effectiveLayoutPackId,
-  layoutPackForcesLinkedInGrid,
+  layoutPackForcesToolGrid,
   normalizeCarouselSlideTemplates,
 } from "./carousel-templates";
 import { spokenTextFromTranscript } from "./transcript";
@@ -455,8 +455,8 @@ export function applyCarouselLayoutPipeline(
   const packId = effectiveLayoutPackId(platform, layoutPackIds, userLayoutPacks);
   if (packId === "auto-patterns") return selectDeckPatterns(carousel);
   let next: CarouselContent = { ...carousel, layoutPackId: packId };
-  if (platform === "linkedin" && layoutPackForcesLinkedInGrid(packId)) {
-    next = ensureLinkedInGridSlide(next, sourcePost, idea);
+  if (layoutPackForcesToolGrid(packId, platform)) {
+    next = ensureToolGridSlide(next, sourcePost, idea);
   }
   return normalizeCarouselSlideTemplates(next, idea, {
     layoutPackId: packId,
@@ -464,7 +464,7 @@ export function applyCarouselLayoutPipeline(
   });
 }
 
-export function ensureLinkedInGridSlide(
+export function ensureToolGridSlide(
   carousel: CarouselContent,
   _sourcePost: SourcePost,
   idea: RepurposeIdea

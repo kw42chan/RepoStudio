@@ -110,8 +110,7 @@
         "instagram",
         "linkedin"
       ],
-      "description": "Instagram uses the light cover style for every slide. LinkedIn uses automatic layouts with a listicle grid fallback on slide 4.",
-      "forceLinkedInGrid": true
+      "description": "Instagram uses the light cover style for every slide. LinkedIn uses automatic layouts with a listicle grid fallback on slide 4."
     },
     {
       "id": "auto-patterns",
@@ -156,7 +155,34 @@
         "linkedin"
       ],
       "description": "PM-style narrative slides with a guaranteed 2×3 tool grid on slide 4.",
-      "forceLinkedInGrid": true,
+      "forceToolGrid": true,
+      "slideTemplateIds": [
+        "hook-scroll-cover",
+        "body-narrative-default",
+        "body-narrative-default",
+        "body-tool-grid-2x3",
+        "body-narrative-default",
+        "body-narrative-default",
+        "cta-action-close"
+      ],
+      "slideRoles": [
+        "cover",
+        "body",
+        "body",
+        "body",
+        "body",
+        "body",
+        "cta"
+      ]
+    },
+    {
+      "id": "instagram-tool-grid",
+      "label": "Default + tool grid",
+      "platforms": [
+        "instagram"
+      ],
+      "description": "Instagram carousel with a guaranteed 2×3 tool grid on slide 4.",
+      "forceToolGrid": true,
       "slideTemplateIds": [
         "hook-scroll-cover",
         "body-narrative-default",

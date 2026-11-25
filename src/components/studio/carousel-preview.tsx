@@ -151,6 +151,7 @@ interface GridSlideCanvasProps {
   totalSlides: number;
   template: VisualTemplate;
   palette: ReturnType<typeof carouselPalette>;
+  colors: ReturnType<typeof resolveSlideColors>;
   brandHandle: string;
   platform: "instagram" | "linkedin";
   dims: { width: number; height: number };
@@ -167,6 +168,7 @@ function GridSlideCanvas({
   slide,
   totalSlides,
   palette,
+  colors,
   brandHandle,
   platform,
   dims,
@@ -179,13 +181,10 @@ function GridSlideCanvas({
 }: GridSlideCanvasProps) {
   const mark = brandMark(brandHandle);
   const cells = toolGridCells(slide);
-  const ink = "#F7F7F5";
-  const muted = "rgba(255,255,255,0.72)";
-  const accent = palette.brandSecondary;
-  const cardBg = "rgba(255,255,255,0.08)";
-  const cardBorder = "rgba(255,255,255,0.14)";
+  const { background, ink, muted, accent, isLight, ground } = colors;
+  const cardBg = isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.08)";
+  const cardBorder = isLight ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.14)";
   const scale = fullResolution ? 1 : 0.34;
-  const ground = "dark" as const;
 
   return (
     <div
@@ -209,7 +208,7 @@ function GridSlideCanvas({
           transformOrigin: "top left",
           position: "relative",
           overflow: "hidden",
-          background: palette.darkBg,
+          background,
           color: ink,
           fontFamily: bodyFont, fontWeight: theme.body.weight,
         }}
@@ -344,7 +343,7 @@ function GridSlideCanvas({
                       alignItems: "center",
                       justifyContent: "center",
                       background: accent,
-                      color: palette.brandDark,
+                      color: isLight ? "#ffffff" : palette.brandDark,
                       fontWeight: theme.body.weight,
                       fontSize: Math.round(px(11) * theme.body.sizeScale),
                       flexShrink: 0,
@@ -418,7 +417,7 @@ function GridSlideCanvas({
           palette={palette}
           bodyFont={bodyFont}
           px={px}
-          isLight={false}
+          isLight={isLight}
           ground={ground}
           isLast={isLast}
         />
@@ -503,6 +502,7 @@ export function SlideCanvas({
         totalSlides={totalSlides}
         template={template}
         palette={palette}
+        colors={colors}
         brandHandle={brandHandle}
         platform={platform}
         dims={dims}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   carouselSlideSchema,
-  ensureLinkedInGridSlide,
+  ensureToolGridSlide,
   gridCellSchema,
 } from "./ai";
 import type { CarouselContent, RepurposeIdea, SourcePost } from "./types";
@@ -102,7 +102,7 @@ const baseCarousel = (
   brandHandle: "@brand",
 });
 
-describe("ensureLinkedInGridSlide", () => {
+describe("ensureToolGridSlide", () => {
   it("leaves carousels that already include a 2x3 grid slide", () => {
     const withGrid = baseCarousel([
       {
@@ -121,7 +121,7 @@ describe("ensureLinkedInGridSlide", () => {
         })),
       },
     ]);
-    expect(ensureLinkedInGridSlide(withGrid, mockSource, mockIdea)).toBe(
+    expect(ensureToolGridSlide(withGrid, mockSource, mockIdea)).toBe(
       withGrid
     );
   });
@@ -136,7 +136,7 @@ describe("ensureLinkedInGridSlide", () => {
       { id: "s6", slideNumber: 6, role: "body", headline: "H", body: "B", visualDirection: "V" },
       { id: "s7", slideNumber: 7, role: "cta", headline: "H", body: "B", visualDirection: "V" },
     ]);
-    const fixed = ensureLinkedInGridSlide(withoutGrid, mockSource, mockIdea);
+    const fixed = ensureToolGridSlide(withoutGrid, mockSource, mockIdea);
     const slide4 = fixed.slides.find((s) => s.slideNumber === 4);
     expect(slide4?.layout).toBe("grid-2x3");
     expect(slide4?.gridCells).toHaveLength(6);

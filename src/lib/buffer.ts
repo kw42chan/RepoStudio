@@ -1,3 +1,4 @@
+import { resolveBufferOAuthSettings } from "./buffer-settings";
 import {
   addMockQueuePost,
   readStore,
@@ -305,6 +306,11 @@ export function isBufferOAuthConfigured(): boolean {
   return Boolean(
     process.env.BUFFER_CLIENT_ID && process.env.BUFFER_CLIENT_SECRET
   );
+=======
+export async function isBufferOAuthConfigured(): Promise<boolean> {
+  const oauth = await resolveBufferOAuthSettings();
+  return oauth.configured;
+>>>>>>> feat/buffer-oauth-and-grid-colors
 }
 
 export async function getActiveBufferToken(): Promise<string | undefined> {

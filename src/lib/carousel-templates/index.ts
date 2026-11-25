@@ -116,7 +116,7 @@ export interface CarouselLayoutPack {
   referenceId?: string;
   slideTemplateIds?: string[];
   slideRoles?: Array<CarouselSlide["role"]>;
-  forceLinkedInGrid?: boolean;
+  forceToolGrid?: boolean;
   comingSoon?: boolean;
   disabled?: boolean;
 }
@@ -311,11 +311,15 @@ export function effectiveLayoutPackId(
   return packId;
 }
 
-export function layoutPackForcesLinkedInGrid(packId: string): boolean {
-  if (packId === "default" || packId === "linkedin-pm-grid") {
+export function layoutPackForcesToolGrid(
+  packId: string,
+  platform: CarouselContent["platform"]
+): boolean {
+  if (packId === "default") return platform === "linkedin";
+  if (packId === "linkedin-pm-grid" || packId === "instagram-tool-grid") {
     return true;
   }
-  return getLayoutPack(packId)?.forceLinkedInGrid === true;
+  return getLayoutPack(packId)?.forceToolGrid === true;
 }
 
 export interface NormalizeCarouselOptions {
@@ -659,8 +663,7 @@ export function defaultTemplateForPackIndex(context: PickTemplateContext): {
     return { templateId: resolveGraphicsStyleId(packed).templateId, role };
   }
   if (
-    context.platform === "linkedin" &&
-    layoutPackForcesLinkedInGrid(packId) &&
+    layoutPackForcesToolGrid(packId, context.platform) &&
     context.slideIndex === 3
   ) {
     return { templateId: "body-tool-grid-2x3", role: "body" };

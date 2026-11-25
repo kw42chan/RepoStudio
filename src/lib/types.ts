@@ -176,6 +176,7 @@ export type CarouselLayoutPackId =
   | "default"
   | "instagram-edwardai-ref"
   | "linkedin-pm-grid"
+  | "instagram-tool-grid"
   | "linkedin-edwardai-ref";
 
 export interface LayoutPackIds {

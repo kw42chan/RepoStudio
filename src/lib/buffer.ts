@@ -1,5 +1,10 @@
 import { resolveBufferOAuthSettings } from "./buffer-settings";
 import {
+  BufferTokenRefreshError,
+  getBufferTokenSummary,
+  getValidBufferAccessToken,
+} from "./buffer-tokens";
+import {
   addMockQueuePost,
   readStore,
   upsertDraft,
@@ -302,46 +307,38 @@ export async function verifyBufferToken(
   };
 }
 
-export function isBufferOAuthConfigured(): boolean {
-  return Boolean(
-    process.env.BUFFER_CLIENT_ID && process.env.BUFFER_CLIENT_SECRET
-  );
-=======
 export async function isBufferOAuthConfigured(): Promise<boolean> {
   const oauth = await resolveBufferOAuthSettings();
   return oauth.configured;
->>>>>>> feat/buffer-oauth-and-grid-colors
 }
 
 export async function getActiveBufferToken(): Promise<string | undefined> {
-  const store = await readStore();
-  if (
-    (store.bufferConnection.mode === "oauth" ||
-      store.bufferConnection.mode === "token") &&
-    store.bufferConnection.accessToken
-  ) {
-    return store.bufferConnection.accessToken;
+  try {
+    return await getValidBufferAccessToken();
+  } catch (err) {
+    if (err instanceof BufferTokenRefreshError) {
+      throw new BufferApiError(err.message, err.status);
+    }
+    throw err;
   }
-  if (store.bufferConnection.mode === "disconnected") {
-    return process.env.BUFFER_ACCESS_TOKEN || undefined;
-  }
-  return store.bufferConnection.mode === "demo"
-    ? undefined
-    : process.env.BUFFER_ACCESS_TOKEN || undefined;
 }
 
 export async function listBufferChannels(): Promise<{
   channels: BufferChannel[];
   isMock: boolean;
 }> {
-  const store = await readStore();
+  const summary = await getBufferTokenSummary();
+  if (summary.mode === "demo") {
+    return { channels: MOCK_CHANNELS, isMock: true };
+  }
+
   const token = await getActiveBufferToken();
 
-  if (store.bufferConnection.mode === "disconnected" && !token) {
+  if (summary.mode === "disconnected" && !token) {
     return { channels: [], isMock: true };
   }
 
-  if (token && store.bufferConnection.mode !== "demo") {
+  if (token) {
     const { channels } = await fetchLiveOrganizationsAndChannels(token);
     return {
       channels: channels.map((ch) => ({
@@ -363,10 +360,14 @@ export async function listBufferPosts(): Promise<{
   posts: ScheduledPost[];
   isMock: boolean;
 }> {
-  const store = await readStore();
-  const token = await getActiveBufferToken();
+  const [summary, store] = await Promise.all([
+    getBufferTokenSummary(),
+    readStore(),
+  ]);
+  const token =
+    summary.mode === "demo" ? undefined : await getActiveBufferToken();
 
-  if (token && store.bufferConnection.mode !== "demo") {
+  if (token && summary.mode !== "demo") {
     const { organizations, channels } =
       await fetchLiveOrganizationsAndChannels(token);
     if (channels.length === 0) {
@@ -449,8 +450,12 @@ export async function scheduleBufferPost(params: {
   mode: BufferScheduleMode;
   scheduledAt?: string;
 }): Promise<{ post: ScheduledPost; isMock: boolean }> {
-  const store = await readStore();
-  const token = await getActiveBufferToken();
+  const [summary, store] = await Promise.all([
+    getBufferTokenSummary(),
+    readStore(),
+  ]);
+  const token =
+    summary.mode === "demo" ? undefined : await getActiveBufferToken();
   const normalizedScheduledAt =
     params.mode === "customScheduled"
       ? normalizeScheduledAtIso(params.scheduledAt)
@@ -461,7 +466,7 @@ export async function scheduleBufferPost(params: {
       ? `${params.publicOrigin}${params.mediaUrl}`
       : params.mediaUrl;
 
-  if (token && store.bufferConnection.mode !== "demo") {
+  if (token && summary.mode !== "demo") {
     const { channels } = await listBufferChannels();
     const channel = channels.find((c) => c.id === params.channelId);
     if (!channel || channel.isMock) {

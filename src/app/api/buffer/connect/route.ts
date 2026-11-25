@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BufferApiError, verifyBufferToken } from "@/lib/buffer";
+import {
+  clearBufferTokenState,
+  saveBufferTokenState,
+} from "@/lib/buffer-tokens";
 import { rejectNonJson } from "@/lib/json-body";
-import { updateBufferConnection } from "@/lib/store";
 import { BufferConnection } from "@/lib/types";
 import { requireViewer } from "@/lib/viewer";
 
@@ -22,18 +25,15 @@ export async function POST(req: NextRequest) {
     };
 
     if (body.action === "demo") {
-      const connection = await updateBufferConnection({
+      const connection = await saveBufferTokenState({
         mode: "demo",
         organizationName: "Demo Buffer Workspace",
-        connectedAt: new Date().toISOString(),
       });
       return NextResponse.json({ connection: publicConnection(connection) });
     }
 
     if (body.action === "disconnect") {
-      const connection = await updateBufferConnection({
-        mode: "disconnected",
-      });
+      const connection = await clearBufferTokenState();
       return NextResponse.json({ connection: publicConnection(connection) });
     }
 
@@ -46,11 +46,10 @@ export async function POST(req: NextRequest) {
       }
       const trimmedToken = body.accessToken.trim();
       const verified = await verifyBufferToken(trimmedToken);
-      const connection = await updateBufferConnection({
+      const connection = await saveBufferTokenState({
         mode: "token",
         accessToken: trimmedToken,
         organizationName: verified.organizationName,
-        connectedAt: new Date().toISOString(),
       });
       return NextResponse.json({ connection: publicConnection(connection) });
     }

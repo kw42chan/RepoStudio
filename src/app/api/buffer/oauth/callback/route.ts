@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveBufferOAuthSettings } from "@/lib/buffer-settings";
-import { updateBufferConnection } from "@/lib/store";
+import { saveBufferTokenState } from "@/lib/buffer-tokens";
 import { requireViewer } from "@/lib/viewer";
 
 const STATE_COOKIE = "buffer_oauth_state";
@@ -53,16 +53,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(new URL("/?buffer=oauth_failed", origin));
     }
 
-    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    const tokenData = (await tokenRes.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
     if (!tokenData.access_token) {
       return NextResponse.redirect(new URL("/?buffer=oauth_failed", origin));
     }
 
-    await updateBufferConnection({
+    await saveBufferTokenState({
       mode: "oauth",
       accessToken: tokenData.access_token,
+      refreshToken: tokenData.refresh_token,
+      expiresInSeconds: tokenData.expires_in,
       organizationName: "Buffer Connected (OAuth)",
-      connectedAt: new Date().toISOString(),
     });
 
     const response = NextResponse.redirect(new URL("/?buffer=connected", origin));

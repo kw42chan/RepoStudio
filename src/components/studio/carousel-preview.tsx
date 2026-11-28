@@ -24,6 +24,7 @@ import {
 import { EdwardAiStructuredSlide } from "@/components/studio/edwardai-slide-layouts";
 import { getPattern } from "@/lib/carousel-pattern-registry";
 import { PatternSlide } from "./carousel-patterns";
+import { EditorialSpineChrome, HighlightedText, PhotoSurfaceLayer, resolveSkinColors } from "./carousel-patterns/primitives";
 import { AspectRatio, CarouselSlide, VisualTemplate, SlideImageAsset } from "@/lib/types";
 import { getExportDimensions } from "@/lib/export-carousel";
 
@@ -35,6 +36,8 @@ interface SlideCanvasProps {
   template: VisualTemplate;
   primaryColor: string;
   secondaryColor: string;
+  textColor?: string;
+  useSecondaryAsBackground?: boolean;
   brandHandle: string;
   platform: "instagram" | "linkedin";
   aspectRatio: AspectRatio;
@@ -411,16 +414,34 @@ function GridSlideCanvas({
           </div>
         </div>
 
-        <SlideProgressChrome
-          slide={slide}
-          totalSlides={totalSlides}
-          palette={palette}
-          bodyFont={bodyFont}
-          px={px}
-          isLight={isLight}
-          ground={ground}
-          isLast={isLast}
-        />
+        {theme.skinId === "editorial-spine" ? (
+          <div
+            style={{
+              position: "absolute",
+              top: px(28),
+              left: px(36),
+              zIndex: 9,
+              fontFamily: bodyFont,
+              fontSize: Math.round(px(11) * theme.body.sizeScale),
+              fontWeight: 600,
+              letterSpacing: "0.08em",
+              color: muted,
+            }}
+          >
+            {String(slide.slideNumber).padStart(2, "0")} / {String(totalSlides).padStart(2, "0")}
+          </div>
+        ) : (
+          <SlideProgressChrome
+            slide={slide}
+            totalSlides={totalSlides}
+            palette={palette}
+            bodyFont={bodyFont}
+            px={px}
+            isLight={isLight}
+            ground={ground}
+            isLast={isLast}
+          />
+        )}
       </div>
     </div>
   );
@@ -434,6 +455,8 @@ export function SlideCanvas({
   template,
   primaryColor,
   secondaryColor,
+  textColor,
+  useSecondaryAsBackground = false,
   brandHandle,
   platform,
   aspectRatio,
@@ -446,19 +469,29 @@ export function SlideCanvas({
     primaryColor || template.accentColor,
     secondaryColor || template.surfaceColor
   );
-  const colors = resolveSlideColors(
+  const theme = resolveBrandTheme({ design }, template);
+  const rawColors = resolveSlideColors(
     slide,
     template,
     primaryColor,
     secondaryColor,
     totalSlides
   );
+  const colors = resolveSkinColors(
+    rawColors,
+    theme,
+    !slide.surface || slide.surface.kind === "inherit",
+    primaryColor,
+    secondaryColor,
+    textColor,
+    useSecondaryAsBackground,
+    template.isBuiltIn === false
+  );
   const ground = colors.ground;
   const isLight = colors.isLight;
   const isLast = slide.slideNumber === totalSlides || slide.role === "cta";
   const showLockup = slide.role === "cover" || slide.role === "cta" || slide.templateId === "hook-scroll-cover";
   const mark = brandMark(brandHandle);
-  const theme = resolveBrandTheme({ design }, template);
   const headingFont = theme.heading.fontFamily;
   const bodyFont = theme.body.fontFamily;
   const ink = colors.ink;
@@ -473,7 +506,7 @@ export function SlideCanvas({
   const edwardVariant = getCarouselTemplateRenderVariant(carouselTemplateId);
 
   if (getPattern(carouselTemplateId)) {
-    return <PatternSlide {...{ slide, totalSlides, theme, template, primaryColor, secondaryColor, brandHandle, aspectRatio, platform, fullResolution, assets }} />;
+    return <PatternSlide {...{ slide, totalSlides, theme, template, primaryColor, secondaryColor, textColor, useSecondaryAsBackground, brandHandle, aspectRatio, platform, fullResolution, assets }} />;
   }
 
   if (edwardVariant) {
@@ -543,7 +576,11 @@ export function SlideCanvas({
           fontFamily: bodyFont, fontWeight: theme.body.weight,
         }}
       >
-        {template.backdropImageUrl && isLight && (
+        <PhotoSurfaceLayer surface={slide.surface} assets={assets} />
+        {theme.skinId === "editorial-spine" && (
+          <EditorialSpineChrome accent={colors.accent} brandHandle={brandHandle} />
+        )}
+        {template.backdropImageUrl && isLight && slide.surface?.kind !== "photo" && (
           <img
             src={template.backdropImageUrl}
             alt=""
@@ -566,10 +603,15 @@ export function SlideCanvas({
             height: "100%",
             display: "flex",
             flexDirection: "column",
-            justifyContent: showLockup ? "center" : "flex-end",
+            justifyContent:
+              slide.surface?.kind === "photo"
+                ? "flex-end"
+                : showLockup
+                  ? "center"
+                  : "flex-end",
             gap: px(14),
             boxSizing: "border-box",
-            padding: `${px(36)}px ${px(64)}px ${px(64)}px ${px(36)}px`,
+            padding: `${px(36)}px ${px(theme.skinId === "editorial-spine" ? 80 : 64)}px ${px(64)}px ${px(36)}px`,
           }}
         >
           {showLockup && (
@@ -614,7 +656,9 @@ export function SlideCanvas({
           {slide.eyebrow && (
             <span
               style={{
-                display: "block",
+                display: "flex",
+                alignItems: "center",
+                gap: px(8),
                 fontFamily: bodyFont,
                 fontSize: Math.round(px(10) * theme.body.sizeScale),
                 fontWeight: theme.body.weight,
@@ -623,7 +667,19 @@ export function SlideCanvas({
                 color: tagColor,
               }}
             >
-              {slide.eyebrow}
+              {theme.skinId === "editorial-spine" && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: "inline-block",
+                    width: px(18),
+                    height: Math.max(2, px(1.5)),
+                    background: tagColor,
+                    flexShrink: 0,
+                  }}
+                />
+              )}
+              <span>{slide.eyebrow}</span>
             </span>
           )}
 
@@ -639,7 +695,11 @@ export function SlideCanvas({
               color: ink,
             }}
           >
-            {slide.headline}
+            <HighlightedText
+              text={slide.headline}
+              accent={tagColor}
+              blockHighlight={theme.skinId === "editorial-spine"}
+            />
           </h2>
 
           {slide.role === "cta" && slide.body.length <= 90 ? (
@@ -677,16 +737,34 @@ export function SlideCanvas({
           )}
         </div>
 
-        <SlideProgressChrome
-          slide={slide}
-          totalSlides={totalSlides}
-          palette={palette}
-          bodyFont={bodyFont}
-          px={px}
-          isLight={isLight}
-          ground={ground}
-          isLast={isLast}
-        />
+        {theme.skinId === "editorial-spine" ? (
+          <div
+            style={{
+              position: "absolute",
+              top: px(28),
+              left: px(36),
+              zIndex: 9,
+              fontFamily: bodyFont,
+              fontSize: Math.round(px(11) * theme.body.sizeScale),
+              fontWeight: 600,
+              letterSpacing: "0.08em",
+              color: muted,
+            }}
+          >
+            {String(slide.slideNumber).padStart(2, "0")} / {String(totalSlides).padStart(2, "0")}
+          </div>
+        ) : (
+          <SlideProgressChrome
+            slide={slide}
+            totalSlides={totalSlides}
+            palette={palette}
+            bodyFont={bodyFont}
+            px={px}
+            isLight={isLight}
+            ground={ground}
+            isLast={isLast}
+          />
+        )}
       </div>
     </div>
   );
@@ -702,6 +780,8 @@ interface CarouselPreviewProps {
   template: VisualTemplate;
   primaryColor: string;
   secondaryColor: string;
+  textColor?: string;
+  useSecondaryAsBackground?: boolean;
   brandHandle: string;
   platform: "instagram" | "linkedin";
   aspectRatio: AspectRatio;
@@ -718,6 +798,8 @@ export function CarouselPreview({
   template,
   primaryColor,
   secondaryColor,
+  textColor,
+  useSecondaryAsBackground = false,
   brandHandle,
   platform,
   aspectRatio,
@@ -764,6 +846,8 @@ export function CarouselPreview({
         template={template}
         primaryColor={primaryColor}
         secondaryColor={secondaryColor}
+        textColor={textColor}
+        useSecondaryAsBackground={useSecondaryAsBackground}
         brandHandle={brandHandle}
         platform={platform}
         aspectRatio={aspectRatio}
@@ -838,6 +922,8 @@ export function CarouselPreview({
               template={template}
               primaryColor={primaryColor}
               secondaryColor={secondaryColor}
+              textColor={textColor}
+              useSecondaryAsBackground={useSecondaryAsBackground}
               brandHandle={brandHandle}
               platform={platform}
               aspectRatio={aspectRatio}

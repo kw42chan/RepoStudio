@@ -29,7 +29,13 @@ export const SLIDE_SURFACE_PRESETS = [
 
 export type SlideSurfacePresetId = (typeof SLIDE_SURFACE_PRESETS)[number]["id"];
 
-type ThemeTemplate = Pick<VisualTemplate, "accentColor" | "surfaceColor"> & Partial<Pick<VisualTemplate, "referenceStyle">>;
+type ThemeTemplate = Pick<VisualTemplate, "accentColor" | "surfaceColor"> &
+  Partial<
+    Pick<
+      VisualTemplate,
+      "isBuiltIn" | "backgroundColor" | "textColor" | "mutedColor" | "referenceStyle"
+    >
+  >;
 
 function toHex(rgb: [number, number, number]): string {
   return `#${rgb.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
@@ -107,9 +113,38 @@ export function resolveSlideColors(
   const edward = Boolean(getCarouselTemplateRenderVariant(slide.templateId));
 
   const reference = visualTemplate.referenceStyle;
-  if (reference && kind === "inherit" && slide.templateId !== "hook-scroll-cover") {
-    const isLight = readsLight(reference.palette.background);
-    return { background: reference.palette.background, ink: reference.palette.ink, muted: reference.palette.muted, accent: override ?? normalizeSlideHex(primaryColor) ?? reference.palette.accent, isLight, ground: isLight ? "light" : "dark" };
+  const isImportedTemplate = visualTemplate.isBuiltIn === false;
+  if (
+    kind === "inherit" &&
+    (isImportedTemplate || (reference && slide.templateId !== "hook-scroll-cover"))
+  ) {
+    const bg =
+      normalizeSlideHex(reference?.palette.background) ??
+      normalizeSlideHex(visualTemplate.backgroundColor) ??
+      palette.lightBg;
+    const isLight = readsLight(bg);
+    const ink =
+      reference?.palette.ink ??
+      visualTemplate.textColor ??
+      (isLight ? "#181715" : "#FFFFFF");
+    const muted =
+      reference?.palette.muted ??
+      visualTemplate.mutedColor ??
+      (isLight ? "#65635d" : "rgba(255,255,255,0.78)");
+    const accent =
+      override ??
+      normalizeSlideHex(reference?.palette.accent) ??
+      normalizeSlideHex(visualTemplate.accentColor) ??
+      normalizeSlideHex(primaryColor) ??
+      palette.brandPrimary;
+    return {
+      background: bg,
+      ink,
+      muted,
+      accent,
+      isLight,
+      ground: isLight ? "light" : "dark",
+    };
   }
 
   if (kind === "inherit" && edward) {
@@ -153,6 +188,16 @@ export function resolveSlideColors(
   }
 
   const surface = slide.surface as SlideSurface;
+  if (surface.kind === "photo") {
+    return {
+      background: "#0B0D12",
+      ink: "#FFFFFF",
+      muted: "rgba(255,255,255,0.82)",
+      accent: override ?? normalizeSlideHex(primaryColor) ?? palette.brandPrimary,
+      isLight: false,
+      ground: "dark",
+    };
+  }
   const gradient =
     surface.kind === "gradient"
       ? gradientCss(surface.angle, surface.stops)

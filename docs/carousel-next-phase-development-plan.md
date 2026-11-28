@@ -350,3 +350,36 @@ Real-key acceptance, credit permissions and live text/vision quality remain rele
 ### 21 November 2026 regression attempt
 
 The current working tree's automated smoke stage was attempted before commit. Fixture preflight passed; Vitest had 88 passes and 2 timeout failures (store-save and 	ranscript-ideation), while Playwright had 15 passes and 1 Agent Chat generation failure. The desktop cases were not run and the validation gate remains incomplete. Evidence: [[Projects/RepoStudio/docs/testing/runs/2026-11-21T08-36-13-601Z-2549b07-18520d/README|21 November smoke run]]. Retry after resolving the failures; do not treat the prior OpenRouter run's results as verification of this working tree.
+
+## Planned follow-up: Beta UI image-input affordance — 28 November 2026
+
+Status: **Planned (not started)**.
+
+During manual testing of the beta UI, `SlideMediaControls` (`src/components/studio/slide-media-controls.tsx`) renders a plain native `<input type="file">` under each slot, which does not clearly signal that users can add or upload images.
+
+- [ ] Redesign each image slot in `SlideMediaControls` with an explicit visual upload affordance (clear "Add / Upload image" button or clickable dropzone with icon, file-type/size hint, and required/optional badge) alongside the saved-image picker.
+- [ ] Show an inline thumbnail preview of the selected/uploaded image inside each slot card so the user immediately sees which image is attached.
+- [ ] Keep keyboard accessibility, `aria-label` compatibility with existing Playwright/desktop smoke tests, and drag-and-drop upload support on the slot dropzone.
+- [ ] Run the full regression smoke gate (`docs/testing/regression-smoke.md`) after implementation.
+
+## Planned follow-up: High-craft cover background & brand carousel skins — 28 November 2026
+
+Status: **Implemented locally (smoke gate pending)**.
+
+Add higher editorial design craft to RepoStudio carousels (for both Instagram and LinkedIn) using `high-end-visual-design` (`Leonxlnx/taste-skill-classics` / `skills/soft-skill` per workspace Rule 17), anchored by a selectable brand-level carousel skin and full-bleed dimmed cover photo support.
+
+### 1. Cover page background image + adjustable dim scrim
+- [x] Extend `SlideSurface` (`src/lib/types.ts`) with a `photo` surface option (`assetId`, `focalPoint`, `zoom`, `dim` from `0`–`0.9`, `dimStyle`: `"bottom-gradient"` | `"uniform"`), reusing `/api/image-assets` rather than embedding base64 in draft JSON.
+- [x] Add cover background upload/saved-image picker + **Dim intensity slider** + **Bottom gradient / Uniform** toggle in `SlideSurfaceControls` for cover slides (both Instagram and LinkedIn).
+- [x] Enforce legible text ink over dimmed photo covers and render `linear-gradient` scrim + image crop in both preview and `fullResolution` export DOM.
+
+### 2. Brand-level carousel skins (Settings → Brand)
+- [ ] Install/load `high-end-visual-design` (`Leonxlnx/taste-skill-classics` `soft-skill`) as the design reference if further skin tuning is needed.
+- [x] Add `skinId` to `BrandDesignSettingsV1` (`src/lib/types.ts`, `src/lib/carousel-fonts.ts`, `src/components/studio/brand-typography-controls.tsx`) with visual preview thumbnails so each brand can pick its default carousel template style.
+- [x] Implement 5 distinct high-craft skins shared cleanly across cover and body slides:
+  - `editorial-spine` (Magazine Photo Cover: right-edge solid accent spine + docked rotated handle tab on all slides, bottom accent bar, rule-prefixed eyebrow, inverted accent highlight block on `**emphasized**` headline text, outlined pill tags).
+  - `warm-field-guide` (Warm paper editorial with 6px left-bar tinted cards and hairline footer).
+  - `swiss-minimal` (Strict Swiss hairline grid, monochrome + single signal accent, zero decorative chrome).
+  - `midnight-signal` (High-contrast dark obsidian studio with crisp 1px borders and left-bar cards).
+  - `soft-editorial` (Gallery matte outer frame, generous breathing room, serif/sans editorial hierarchy).
+- [ ] Preserve `Instagram Default` layout-pack invariants and run the full regression smoke gate (`docs/testing/regression-smoke.md`) before handoff.

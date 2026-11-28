@@ -38,6 +38,12 @@ import {
 import { exportSlidesAsPdf, exportSlidesAsPng } from "@/lib/export-carousel";
 import { CarouselPreview } from "./carousel-preview";
 import { GraphicsStylePicker } from "./graphics-style-picker";
+import {
+  SLIDE_SURFACE_PRESETS,
+  surfacePatchForPreset,
+  type SlideSurfacePresetId,
+} from "@/lib/carousel-slide-theme";
+import { CAROUSEL_SKINS, normalizeBrandDesign, type CarouselSkinId } from "@/lib/carousel-fonts";
 import { SlideSurfaceControls } from "./slide-surface-controls";
 import { SaveLayoutPack } from "./save-layout-pack";
 import { WritingStyleControls } from "./writing-style-controls";
@@ -59,7 +65,8 @@ interface CarouselEditorProps {
   onRegenerateStyle: (style: WritingStyleConfig) => void;
   regenerating?: boolean;
   onOpenTemplateImporter: () => void;
-  onSaveAsNewTemplate: (template: VisualTemplate) => Promise<void>;
+  onSaveAsNewTemplate?: (template: VisualTemplate) => Promise<void>;
+  onDeleteTemplate?: (id: string) => Promise<void>;
   onOpenSchedule: (text: string) => void;
   userLayoutPacks?: UserLayoutPack[];
   onLayoutPackSaved?: (pack: UserLayoutPack) => void;
@@ -77,7 +84,7 @@ export function CarouselEditor({
   onRegenerateStyle,
   regenerating,
   onOpenTemplateImporter,
-  onSaveAsNewTemplate,
+  onDeleteTemplate,
   onOpenSchedule,
   userLayoutPacks,
   onLayoutPackSaved,
@@ -88,17 +95,54 @@ export function CarouselEditor({
   const [exportError, setExportError] = useState("");
   useEffect(() => { let cancelled = false; fetch("/api/image-assets").then(r => r.ok ? r.json() : null).then(data => { if (data && !cancelled) setAssets(current => [...new Map([...current, ...data.assets].map(a => [a.id,a])).values()]); }).catch(() => undefined); return () => { cancelled = true; }; }, []);
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
-  const [surfaceResetCount, setSurfaceResetCount] = useState(0);
   const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
-  const [savingTemplate, setSavingTemplate] = useState(false);
-  const [newTemplateName, setNewTemplateName] = useState("");
-  const [customVisualStyle, setCustomVisualStyle] = useState("");
-  const [customVisualTone, setCustomVisualTone] = useState("");
+  const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(null);
   const exportRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  const effectivePrimary = carousel.primaryColor || primaryColor;
+  const effectiveSecondary = carousel.secondaryColor || secondaryColor;
+  const effectiveTextColor = carousel.textColor || "";
+  const [primaryDraft, setPrimaryDraft] = useState(effectivePrimary);
+  const [secondaryDraft, setSecondaryDraft] = useState(effectiveSecondary);
+  const [textColorDraft, setTextColorDraft] = useState(effectiveTextColor);
+  useEffect(() => {
+    setPrimaryDraft(effectivePrimary);
+  }, [effectivePrimary]);
+  useEffect(() => {
+    setSecondaryDraft(effectiveSecondary);
+  }, [effectiveSecondary]);
+  useEffect(() => {
+    setTextColorDraft(effectiveTextColor);
+  }, [effectiveTextColor]);
+
+  const importedTemplates = templates.filter((t) => !t.isBuiltIn);
   const activeTemplate =
     templates.find((t) => t.id === carousel.visualTemplateId) || templates[0];
-  const effectiveAccent = primaryColor;
+  const deckGradient = carousel.slides.find(
+    (slide) => slide.surface?.kind === "gradient"
+  )?.surface as Extract<CarouselSlide["surface"], { kind: "gradient" }> | undefined;
+
+  function applyDeckGradient(
+    startColor: string,
+    endColor: string,
+    angle: number
+  ) {
+    const nextSurface = {
+      kind: "gradient" as const,
+      angle,
+      stops: [
+        { color: startColor, at: 0 },
+        { color: endColor, at: 100 },
+      ],
+    };
+    onChange({
+      ...carousel,
+      slides: carousel.slides.map((slide) => ({
+        ...slide,
+        surface: slide.surface?.kind === "photo" ? slide.surface : nextSurface,
+      })),
+    });
+  }
 
   const activeSlide =
     carousel.slides[activeSlideIdx] || carousel.slides[0];
@@ -153,30 +197,6 @@ export function CarouselEditor({
     }
   }
 
-  async function handleSaveCurrentAsTemplate() {
-    if (!activeTemplate) return;
-    setSavingTemplate(true);
-    try {
-      const tpl: VisualTemplate = {
-        ...activeTemplate,
-        id: `tpl-${Date.now()}`,
-        name:
-          newTemplateName.trim() ||
-          `${activeTemplate.name} (Custom)`,
-        isBuiltIn: false,
-        accentColor: effectiveAccent,
-        customStyleNotes: customVisualStyle.trim() || activeTemplate.customStyleNotes,
-        customToneNotes: customVisualTone.trim() || activeTemplate.customToneNotes,
-        createdAt: new Date().toISOString(),
-      };
-      await onSaveAsNewTemplate(tpl);
-      onChange({ ...carousel, visualTemplateId: tpl.id });
-      setNewTemplateName("");
-    } finally {
-      setSavingTemplate(false);
-    }
-  }
-
   const fullCaption =
     `${carousel.caption}\n\n${carousel.hashtags.join(" ")}`.trim();
 
@@ -193,26 +213,37 @@ export function CarouselEditor({
       <Card>
         <CardContent className="pt-4 space-y-3">
           <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[210px] flex-1 space-y-1">
-              <Label className="text-xs">Visual Template</Label>
+            <div className="min-w-[190px] space-y-1">
+              <Label className="text-xs">Design Style (all slides)</Label>
               <Select
-                value={carousel.visualTemplateId}
-                onValueChange={(v) =>
-                  v &&
+                value={carousel.design?.skinId ?? "warm-field-guide"}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  const nextDesign = normalizeBrandDesign({
+                    ...normalizeBrandDesign(carousel.design),
+                    skinId: v as CarouselSkinId,
+                  });
                   onChange({
                     ...carousel,
-                    visualTemplateId: v,
-                  })
-                }
+                    design: nextDesign,
+                    slides: carousel.slides.map((slide) => ({
+                      ...slide,
+                      surface:
+                        slide.surface?.kind === "photo"
+                          ? slide.surface
+                          : { kind: "inherit" },
+                      accentOverride: undefined,
+                    })),
+                  });
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {templates.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.name}
-                      {!t.isBuiltIn ? " (Saved)" : ""}
+                  {CAROUSEL_SKINS.map((skin) => (
+                    <SelectItem key={skin.id} value={skin.id}>
+                      {skin.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -238,23 +269,137 @@ export function CarouselEditor({
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Primary</Label>
-              <div className="flex h-9 items-center gap-2 rounded-md border bg-background px-2">
-                <span
-                  className="h-5 w-5 rounded-sm"
-                  style={{ backgroundColor: primaryColor }}
+              <Label className="text-xs" htmlFor="carousel-primary-color">
+                Accent (Primary)
+              </Label>
+              <div className="flex h-9 items-center gap-1.5 rounded-md border bg-background px-1.5">
+                <input
+                  type="color"
+                  aria-label="Accent color picker"
+                  value={/^#[0-9a-fA-F]{6}$/.test(effectivePrimary) ? effectivePrimary : "#111111"}
+                  onChange={(e) => {
+                    setPrimaryDraft(e.target.value);
+                    onChange({ ...carousel, primaryColor: e.target.value });
+                  }}
+                  className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
                 />
-                <span className="text-xs">{primaryColor}</span>
+                <input
+                  id="carousel-primary-color"
+                  type="text"
+                  aria-label="Accent color hex"
+                  spellCheck={false}
+                  value={primaryDraft}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setPrimaryDraft(next);
+                    if (/^#[0-9a-fA-F]{6}$/.test(next.trim())) {
+                      onChange({ ...carousel, primaryColor: next.trim() });
+                    }
+                  }}
+                  className="w-[74px] bg-transparent font-mono text-xs outline-none"
+                />
               </div>
             </div>
+
             <div className="space-y-1">
-              <Label className="text-xs">Secondary</Label>
-              <div className="flex h-9 items-center gap-2 rounded-md border bg-background px-2">
-                <span
-                  className="h-5 w-5 rounded-sm"
-                  style={{ backgroundColor: secondaryColor }}
+              <Label className="text-xs" htmlFor="carousel-secondary-color">
+                Background (Secondary)
+              </Label>
+              <div className="flex h-9 items-center gap-1.5 rounded-md border bg-background px-1.5">
+                <input
+                  type="color"
+                  aria-label="Background color picker"
+                  value={/^#[0-9a-fA-F]{6}$/.test(effectiveSecondary) ? effectiveSecondary : "#121316"}
+                  onChange={(e) => {
+                    setSecondaryDraft(e.target.value);
+                    onChange({
+                      ...carousel,
+                      secondaryColor: e.target.value,
+                      slides: carousel.slides.map((slide) => ({
+                        ...slide,
+                        surface:
+                          slide.surface?.kind === "photo"
+                            ? slide.surface
+                            : { kind: "inherit" },
+                      })),
+                    });
+                  }}
+                  className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
                 />
-                <span className="text-xs">{secondaryColor}</span>
+                <input
+                  id="carousel-secondary-color"
+                  type="text"
+                  aria-label="Background color hex"
+                  spellCheck={false}
+                  value={secondaryDraft}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSecondaryDraft(next);
+                    if (/^#[0-9a-fA-F]{6}$/.test(next.trim())) {
+                      onChange({
+                        ...carousel,
+                        secondaryColor: next.trim(),
+                        slides: carousel.slides.map((slide) => ({
+                          ...slide,
+                          surface:
+                            slide.surface?.kind === "photo"
+                              ? slide.surface
+                              : { kind: "inherit" },
+                        })),
+                      });
+                    }
+                  }}
+                  className="w-[74px] bg-transparent font-mono text-xs outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs" htmlFor="carousel-text-color">
+                Font Color
+              </Label>
+              <div className="flex h-9 items-center gap-1.5 rounded-md border bg-background px-1.5">
+                <input
+                  type="color"
+                  aria-label="Font color picker"
+                  value={/^#[0-9a-fA-F]{6}$/.test(effectiveTextColor) ? effectiveTextColor : "#ffffff"}
+                  onChange={(e) => {
+                    setTextColorDraft(e.target.value);
+                    onChange({ ...carousel, textColor: e.target.value });
+                  }}
+                  className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                />
+                <input
+                  id="carousel-text-color"
+                  type="text"
+                  aria-label="Font color hex"
+                  placeholder="Auto"
+                  spellCheck={false}
+                  value={textColorDraft}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setTextColorDraft(next);
+                    if (!next.trim()) {
+                      onChange({ ...carousel, textColor: undefined });
+                    } else if (/^#[0-9a-fA-F]{6}$/.test(next.trim())) {
+                      onChange({ ...carousel, textColor: next.trim() });
+                    }
+                  }}
+                  className="w-[64px] bg-transparent font-mono text-xs outline-none"
+                />
+                {effectiveTextColor && (
+                  <button
+                    type="button"
+                    aria-label="Reset font color to auto"
+                    onClick={() => {
+                      setTextColorDraft("");
+                      onChange({ ...carousel, textColor: undefined });
+                    }}
+                    className="text-[10px] text-muted-foreground hover:text-foreground"
+                  >
+                    Auto
+                  </button>
+                )}
               </div>
             </div>
 
@@ -280,45 +425,249 @@ export function CarouselEditor({
             </Button>
           </div>
 
-          <p className="text-sm">
-            This template sets the type and layout. Primary and secondary
-            colors come from the{" "}
-            <Link href="/settings" className="underline">
-              brand guidelines
-            </Link>
-            .
-          </p>
-
-          {/* Optional Custom Visual Style & Tone + Save as New Template */}
-          <div className="grid gap-2 sm:grid-cols-3 pt-1">
-            <Input
-              placeholder="Optional custom visual style note..."
-              value={customVisualStyle}
-              onChange={(e) => setCustomVisualStyle(e.target.value)}
-            />
-            <Input
-              placeholder="Optional custom visual tone note..."
-              value={customVisualTone}
-              onChange={(e) => setCustomVisualTone(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <Input
-                placeholder="New template name..."
-                value={newTemplateName}
-                onChange={(e) => setNewTemplateName(e.target.value)}
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleSaveCurrentAsTemplate}
-                disabled={savingTemplate}
-                className="shrink-0 gap-1"
-              >
-                <Save className="h-3.5 w-3.5" />
-                Save
-              </Button>
+          <div className="space-y-2 rounded-md border bg-muted/20 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Background style (all slides):
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() =>
+                    onChange({
+                      ...carousel,
+                      primaryColor: undefined,
+                      secondaryColor: undefined,
+                      textColor: undefined,
+                      visualTemplateId: "minimal-light",
+                      slides: carousel.slides.map((slide) => ({
+                        ...slide,
+                        surface:
+                          slide.surface?.kind === "photo"
+                            ? slide.surface
+                            : { kind: "inherit" },
+                        accentOverride: undefined,
+                      })),
+                    })
+                  }
+                >
+                  Brand default
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() =>
+                    onChange({
+                      ...carousel,
+                      secondaryColor: effectiveSecondary,
+                      slides: carousel.slides.map((slide) => ({
+                        ...slide,
+                        surface:
+                          slide.surface?.kind === "photo"
+                            ? slide.surface
+                            : { kind: "inherit" },
+                        accentOverride: undefined,
+                      })),
+                    })
+                  }
+                >
+                  Solid background
+                </Button>
+                {activeTemplate &&
+                  SLIDE_SURFACE_PRESETS.map((preset) => (
+                    <Button
+                      key={preset.id}
+                      type="button"
+                      variant={
+                        preset.id === "brand-gradient" && deckGradient
+                          ? "secondary"
+                          : "outline"
+                      }
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => {
+                        if (preset.id === "brand-gradient") {
+                          const start = /^#[0-9a-fA-F]{6}$/.test(effectivePrimary)
+                            ? effectivePrimary
+                            : "#1e293b";
+                          const end = /^#[0-9a-fA-F]{6}$/.test(effectiveSecondary)
+                            ? effectiveSecondary
+                            : "#0f766e";
+                          applyDeckGradient(start, end, deckGradient?.angle ?? 165);
+                          return;
+                        }
+                        const patch = surfacePatchForPreset(
+                          preset.id as SlideSurfacePresetId,
+                          effectivePrimary,
+                          effectiveSecondary,
+                          activeTemplate
+                        );
+                        onChange({
+                          ...carousel,
+                          slides: carousel.slides.map((slide) => ({
+                            ...slide,
+                            surface:
+                              slide.surface?.kind === "photo"
+                                ? slide.surface
+                                : patch.surface,
+                            accentOverride: patch.accentOverride,
+                          })),
+                        });
+                      }}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                Defaults from{" "}
+                <Link href="/settings" className="underline">
+                  brand guidelines
+                </Link>
+              </span>
             </div>
+
+            {deckGradient && (
+              <div className="flex flex-wrap items-center gap-3 border-t pt-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Gradient colors:
+                </span>
+                <label className="flex items-center gap-1.5 text-xs">
+                  <span>Start</span>
+                  <input
+                    type="color"
+                    aria-label="Gradient start color"
+                    value={deckGradient.stops[0]?.color ?? "#1e293b"}
+                    onChange={(e) =>
+                      applyDeckGradient(
+                        e.target.value,
+                        deckGradient.stops[deckGradient.stops.length - 1]?.color ?? "#0f766e",
+                        deckGradient.angle ?? 165
+                      )
+                    }
+                    className="h-6 w-6 cursor-pointer rounded border bg-background p-0.5"
+                  />
+                  <span className="font-mono text-[11px]">
+                    {deckGradient.stops[0]?.color ?? "#1e293b"}
+                  </span>
+                </label>
+                <label className="flex items-center gap-1.5 text-xs">
+                  <span>End</span>
+                  <input
+                    type="color"
+                    aria-label="Gradient end color"
+                    value={
+                      deckGradient.stops[deckGradient.stops.length - 1]?.color ??
+                      "#0f766e"
+                    }
+                    onChange={(e) =>
+                      applyDeckGradient(
+                        deckGradient.stops[0]?.color ?? "#1e293b",
+                        e.target.value,
+                        deckGradient.angle ?? 165
+                      )
+                    }
+                    className="h-6 w-6 cursor-pointer rounded border bg-background p-0.5"
+                  />
+                  <span className="font-mono text-[11px]">
+                    {deckGradient.stops[deckGradient.stops.length - 1]?.color ?? "#0f766e"}
+                  </span>
+                </label>
+                <label className="flex items-center gap-1.5 text-xs">
+                  <span>Angle ({deckGradient.angle ?? 165}°)</span>
+                  <input
+                    type="range"
+                    aria-label="Gradient angle"
+                    min={0}
+                    max={360}
+                    step={15}
+                    value={deckGradient.angle ?? 165}
+                    onChange={(e) =>
+                      applyDeckGradient(
+                        deckGradient.stops[0]?.color ?? "#1e293b",
+                        deckGradient.stops[deckGradient.stops.length - 1]?.color ?? "#0f766e",
+                        Number(e.target.value)
+                      )
+                    }
+                    className="w-24"
+                  />
+                </label>
+              </div>
+            )}
+
+            {importedTemplates.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Imported templates:
+                </span>
+                {importedTemplates.map((tpl) => {
+                  const active = carousel.visualTemplateId === tpl.id;
+                  return (
+                    <div
+                      key={tpl.id}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+                        active
+                          ? "border-primary bg-primary/10 font-medium"
+                          : "bg-background"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange({
+                            ...carousel,
+                            visualTemplateId: active ? "minimal-light" : tpl.id,
+                            primaryColor: undefined,
+                            secondaryColor: undefined,
+                            textColor: undefined,
+                            slides: carousel.slides.map((slide) => ({
+                              ...slide,
+                              surface:
+                                slide.surface?.kind === "photo"
+                                  ? slide.surface
+                                  : { kind: "inherit" },
+                              accentOverride: undefined,
+                            })),
+                          })
+                        }
+                        className="hover:underline"
+                      >
+                        {tpl.name}
+                      </button>
+                      {onDeleteTemplate && (
+                        <button
+                          type="button"
+                          aria-label={`Delete template ${tpl.name}`}
+                          disabled={deletingTemplateId === tpl.id}
+                          onClick={async () => {
+                            setDeletingTemplateId(tpl.id);
+                            try {
+                              await onDeleteTemplate(tpl.id);
+                              if (active) {
+                                onChange({
+                                  ...carousel,
+                                  visualTemplateId: "minimal-light",
+                                });
+                              }
+                            } finally {
+                              setDeletingTemplateId(null);
+                            }
+                          }}
+                          className="ml-1 rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -497,41 +846,19 @@ export function CarouselEditor({
                       ),
                     });
                   }}
-                  onReset={() => setSurfaceResetCount((count) => count + 1)}
                 />
 
-                {activeTemplate && (
-                  <SlideSurfaceControls
-                    slide={activeSlide}
-                    primaryColor={primaryColor}
-                    secondaryColor={secondaryColor}
-                    template={activeTemplate}
-                    isFirst={activeSlideIdx === 0}
-                    resetSignal={surfaceResetCount}
-                    onChange={(patch) => updateSlide(activeSlide.id, patch)}
-                    onCopyFromFirst={() => {
-                      const first = carousel.slides[0];
-                      if (!first) return;
-                      updateSlide(activeSlide.id, {
-                        surface: first.surface ?? { kind: "inherit" },
-                        accentOverride: first.accentOverride,
-                      });
-                    }}
-                    onApplyToAll={() => {
-                      const patch = {
-                        surface: activeSlide.surface ?? { kind: "inherit" },
-                        accentOverride: activeSlide.accentOverride,
-                      };
-                      onChange({
-                        ...carousel,
-                        slides: carousel.slides.map((slide) => ({
-                          ...slide,
-                          ...patch,
-                        })),
-                      });
-                    }}
-                  />
-                )}
+                {activeTemplate &&
+                  (activeSlideIdx === 0 || activeSlide.role === "cover") && (
+                    <SlideSurfaceControls
+                      slide={activeSlide}
+                      assets={assets}
+                      onAsset={(asset) =>
+                        setAssets((current) => [...current, asset])
+                      }
+                      onChange={(patch) => updateSlide(activeSlide.id, patch)}
+                    />
+                  )}
 
                 <div className="space-y-1">
                   <SlideMediaControls slide={activeSlide} assets={assets} onChange={next => updateSlide(activeSlide.id,next)} onAsset={asset => setAssets(current => [...current,asset])}/>
@@ -650,8 +977,10 @@ export function CarouselEditor({
               activeIndex={activeSlideIdx}
               onSelectIndex={setActiveSlideIdx}
               template={activeTemplate}
-              primaryColor={primaryColor}
-              secondaryColor={secondaryColor}
+              primaryColor={effectivePrimary}
+              secondaryColor={effectiveSecondary}
+              textColor={carousel.textColor}
+              useSecondaryAsBackground={Boolean(carousel.secondaryColor)}
               brandHandle={carousel.brandHandle}
               platform={carousel.platform}
               aspectRatio={carousel.aspectRatio}

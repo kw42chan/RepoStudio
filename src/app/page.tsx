@@ -1149,6 +1149,23 @@ export default function RepurposeWorkspacePage() {
                     regenerating={regeneratingFormat === "ig_carousel"}
                     onOpenTemplateImporter={() => setImporterOpen(true)}
                     onSaveAsNewTemplate={handleSaveNewTemplate}
+                    onDeleteTemplate={async (id) => {
+                      const res = await fetch(`/api/templates?id=${encodeURIComponent(id)}`, {
+                        method: "DELETE",
+                      });
+                      if (!res.ok) return;
+                      setTemplates((prev) => prev.filter((t) => t.id !== id));
+                      setIgCarousel((prev) =>
+                        prev && prev.visualTemplateId === id
+                          ? { ...prev, visualTemplateId: "minimal-light" }
+                          : prev
+                      );
+                      setLiCarousel((prev) =>
+                        prev && prev.visualTemplateId === id
+                          ? { ...prev, visualTemplateId: "minimal-light" }
+                          : prev
+                      );
+                    }}
                     onOpenSchedule={(text) => openSchedule("ig_carousel", text)}
                     userLayoutPacks={userLayoutPacks}
                     onLayoutPackSaved={rememberLayoutPack}
@@ -1171,6 +1188,23 @@ export default function RepurposeWorkspacePage() {
                     regenerating={regeneratingFormat === "li_carousel"}
                     onOpenTemplateImporter={() => setImporterOpen(true)}
                     onSaveAsNewTemplate={handleSaveNewTemplate}
+                    onDeleteTemplate={async (id) => {
+                      const res = await fetch(`/api/templates?id=${encodeURIComponent(id)}`, {
+                        method: "DELETE",
+                      });
+                      if (!res.ok) return;
+                      setTemplates((prev) => prev.filter((t) => t.id !== id));
+                      setIgCarousel((prev) =>
+                        prev && prev.visualTemplateId === id
+                          ? { ...prev, visualTemplateId: "minimal-light" }
+                          : prev
+                      );
+                      setLiCarousel((prev) =>
+                        prev && prev.visualTemplateId === id
+                          ? { ...prev, visualTemplateId: "minimal-light" }
+                          : prev
+                      );
+                    }}
                     onOpenSchedule={(text) => openSchedule("li_carousel", text)}
                     userLayoutPacks={userLayoutPacks}
                     onLayoutPackSaved={rememberLayoutPack}

@@ -139,6 +139,15 @@ export type SlideSurface =
       kind: "gradient";
       angle?: number;
       stops: { color: string; at: number }[];
+    }
+  | {
+      kind: "photo";
+      assetId: string;
+      focalPoint?: { x: number; y: number };
+      zoom?: number;
+      /** 0..0.90 scrim opacity (default 0.55). */
+      dim?: number;
+      dimStyle?: "bottom-gradient" | "uniform";
     };
 
 export interface CarouselSlide {
@@ -201,6 +210,7 @@ export interface CarouselContent {
   layoutWarnings?: string[];
   primaryColor?: string;
   secondaryColor?: string;
+  textColor?: string;
   accentColorOverride?: string;
 }
 

@@ -52,4 +52,108 @@ describe("brand typography", () => {
       expect(html).toContain("font-weight:700"); expect(html).toContain("font-weight:500");
     }
   });
+
+  it("renders editorial-spine chrome on all slides and dimmed photo cover surfaces in preview and export", () => {
+    const design = normalizeBrandDesign({
+      ...normalizeBrandDesign(undefined),
+      skinId: "editorial-spine",
+    });
+    const assets = [
+      {
+        id: "cover-photo-1",
+        fileName: "cover.jpg",
+        mimeType: "image/jpeg" as const,
+        sizeBytes: 12000,
+        width: 1080,
+        height: 1350,
+        url: "/api/image-assets/cover-photo-1",
+        createdAt: "2026-11-28T00:00:00.000Z",
+      },
+    ];
+    const coverSlide: CarouselSlide = {
+      id: "s1",
+      slideNumber: 1,
+      role: "cover",
+      eyebrow: "CIC APP · DATA BREACH",
+      headline: "密碼可以改，\n**身份證號碼改唔到**",
+      body: "建造業議會 App 出事",
+      visualDirection: "",
+      templateId: "signal-statement",
+      surface: {
+        kind: "photo",
+        assetId: "cover-photo-1",
+        dim: 0.6,
+        dimStyle: "bottom-gradient",
+      },
+    };
+    const bodySlide: CarouselSlide = {
+      id: "s2",
+      slideNumber: 2,
+      role: "body",
+      headline: "Key steps",
+      body: "",
+      visualDirection: "",
+      templateId: "signal-numbered-list",
+      patternContent: { items: [{ title: "Step 1", body: "Check account" }] },
+    };
+    for (const fullResolution of [false, true]) {
+      const coverHtml = renderToStaticMarkup(
+        <SlideCanvas
+          slide={coverSlide}
+          totalSlides={2}
+          template={BUILT_IN_VISUAL_TEMPLATES[0]}
+          primaryColor="#E25319"
+          secondaryColor="#121316"
+          brandHandle="@mini_littlechanges"
+          platform="instagram"
+          aspectRatio="4:5"
+          design={design}
+          assets={assets}
+          fullResolution={fullResolution}
+        />
+      );
+      expect(coverHtml).toContain('data-carousel-skin="editorial-spine"');
+      expect(coverHtml).toContain('data-editorial-spine="right"');
+      expect(coverHtml).toContain('data-editorial-spine="tab"');
+      expect(coverHtml).toContain('data-surface-photo="cover-photo-1"');
+      expect(coverHtml).toContain('data-surface-scrim="bottom-gradient"');
+      expect(coverHtml).toContain("background:#e25319");
+
+      const bodyHtml = renderToStaticMarkup(
+        <SlideCanvas
+          slide={bodySlide}
+          totalSlides={2}
+          template={BUILT_IN_VISUAL_TEMPLATES[0]}
+          primaryColor="#E25319"
+          secondaryColor="#121316"
+          brandHandle="@mini_littlechanges"
+          platform="instagram"
+          aspectRatio="4:5"
+          design={design}
+          assets={assets}
+          fullResolution={fullResolution}
+        />
+      );
+      expect(bodyHtml).toContain('data-editorial-spine="right"');
+      expect(bodyHtml).toContain('data-editorial-spine="tab"');
+    }
+
+    const customBrandHtml = renderToStaticMarkup(
+      <SlideCanvas
+        slide={coverSlide}
+        totalSlides={2}
+        template={BUILT_IN_VISUAL_TEMPLATES[0]}
+        primaryColor="#ffffff"
+        secondaryColor="#b7c8c6"
+        brandHandle="@darwinchan"
+        platform="instagram"
+        aspectRatio="4:5"
+        design={design}
+        assets={assets}
+      />
+    );
+    expect(customBrandHtml).toContain("background:#ffffff");
+    expect(customBrandHtml).toContain("color:#121316");
+    expect(customBrandHtml).not.toContain("#e25319");
+  });
 });

@@ -13,8 +13,68 @@ export const CAROUSEL_FONTS = [
   { id: "noto-serif-hk", name: "Noto Serif HK", kind: "serif", cjk: true },
 ] as const;
 
+export const CAROUSEL_SKIN_IDS = [
+  "warm-field-guide",
+  "editorial-spine",
+  "swiss-minimal",
+  "midnight-signal",
+  "soft-editorial",
+] as const;
+export type CarouselSkinId = (typeof CAROUSEL_SKIN_IDS)[number];
+
+export const CAROUSEL_SKINS: ReadonlyArray<{
+  id: CarouselSkinId;
+  name: string;
+  tagline: string;
+  bg: string;
+  ink: string;
+  accent: string;
+}> = [
+  {
+    id: "editorial-spine",
+    name: "Editorial Spine",
+    tagline: "Right accent border, vertical @handle tab, solid highlight block & photo scrim",
+    bg: "#121316",
+    ink: "#FFFFFF",
+    accent: "#E25319",
+  },
+  {
+    id: "warm-field-guide",
+    name: "Warm Field Guide",
+    tagline: "Warm editorial paper, 6px left-bar cards, quiet header & hairline footer",
+    bg: "#F3EFE6",
+    ink: "#181715",
+    accent: "#9C6526",
+  },
+  {
+    id: "swiss-minimal",
+    name: "Swiss Minimal",
+    tagline: "Strict hairline grid rules, stark monochrome & sharp signal accent",
+    bg: "#FAF9F6",
+    ink: "#111111",
+    accent: "#D9381E",
+  },
+  {
+    id: "midnight-signal",
+    name: "Midnight Signal",
+    tagline: "Deep obsidian studio canvas, crisp 1px borders & high-contrast cards",
+    bg: "#0E1117",
+    ink: "#F4F5F7",
+    accent: "#38BDF8",
+  },
+  {
+    id: "soft-editorial",
+    name: "Soft Editorial",
+    tagline: "Matte gallery frame, generous whitespace & refined tonal elevation",
+    bg: "#F6F3EE",
+    ink: "#1E1C1A",
+    accent: "#7C5A3C",
+  },
+];
+
 export const brandDesignSchema = z.object({
   version: z.literal(1),
+  skinId: z.enum(CAROUSEL_SKIN_IDS).optional(),
   heading: z.object({ fontId: z.enum(FONT_IDS), weight: z.union([z.literal(500),z.literal(600),z.literal(700),z.literal(800)]), sizeScale: z.number().min(.85).max(1.2) }).strict(),
   body: z.object({ fontId: z.enum(FONT_IDS), weight: z.union([z.literal(400),z.literal(500),z.literal(600)]), sizeScale: z.number().min(.9).max(1.15) }).strict(),
 }).strict();

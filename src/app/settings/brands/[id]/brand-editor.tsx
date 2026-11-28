@@ -222,6 +222,19 @@ export function BrandEditor({ brandId }: { brandId: string }) {
                   <Save className="h-4 w-4" />
                   {saving ? "Saving..." : "Save brand"}
                 </Button>
+                {message && (
+                  <span
+                    role="status"
+                    className="text-xs font-medium text-emerald-600"
+                  >
+                    ✓ {message}
+                  </span>
+                )}
+                {error && (
+                  <span role="alert" className="text-xs font-medium text-destructive">
+                    {error}
+                  </span>
+                )}
                 {confirmDelete ? (
                   <>
                     <span className="text-xs text-muted-foreground">

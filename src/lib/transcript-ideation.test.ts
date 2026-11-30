@@ -1,13 +1,25 @@
-import { beforeEach, expect, test } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ideateFromSourcePost,generateContentForFormats } from "./ai";
 import { SourcePost } from "./types";
 
 const transcript = `[00:00:01] The offer was weak, so more ads could not save it.
 [00:00:04] Rewriting the first line made the same budget convert.`;
 
-beforeEach(() => {
+let testDataDir = "";
+
+beforeEach(async () => {
+  testDataDir = await mkdtemp(path.join(tmpdir(), "repostudio-transcript-test-"));
+  vi.stubEnv("REPOSTUDIO_DATA_DIR", testDataDir);
   delete process.env.OPENROUTER_API_KEY;
   delete process.env.OPENAI_API_KEY;
+});
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  if (testDataDir) await rm(testDataDir, { recursive: true, force: true });
 });
 
 test("a pasted transcript turns the spoken lines into ideas, without the timestamps", async () => {

@@ -80,6 +80,22 @@
         "images": []
       },
       {
+        "templateId": "signal-editorial-takeaways",
+        "headline": "臨近收尾前，只留 **兩個重點**",
+        "items": [
+          {
+            "title": "拆開多頁連續清單",
+            "body": "配合跨頁接續編號，每頁最多 3 行最易讀。"
+          },
+          {
+            "title": "聚焦一個核心轉化",
+            "body": "收起次要資訊，直接引導去下一頁 CTA。"
+          }
+        ],
+        "body": "用圓點條列同分割線放慢閱讀節奏。",
+        "images": []
+      },
+      {
         "templateId": "signal-vertical-timeline",
         "headline": "讓每一步都有清晰成果",
         "items": [
@@ -286,6 +302,26 @@
         ]
       },
       {
+        "templateId": "signal-annotated-example",
+        "headline": "指令太籠統，最易寫出**萬用空話**",
+        "body": "無指定對象同反例，模型只會補上套話。",
+        "exampleTitle": "【常見寫法】無邊界指令",
+        "exampleBody": "幫我寫一篇關於 AI 自動化嘅貼文，語氣專業啲。",
+        "exampleNote": "→ 結果：每頁標題相似、無具體例子",
+        "stampLabel": "AVOID",
+        "items": [
+          {
+            "title": "鎖定受眾痛點",
+            "body": "寫明讀者場景，唔好用空泛形容詞。"
+          },
+          {
+            "title": "附帶格式限制",
+            "body": "限定每張卡行數同必配真實對比。"
+          }
+        ],
+        "images": []
+      },
+      {
         "templateId": "signal-cta",
         "headline": "讓每一步都有清晰成果",
         "action": "字字字",
@@ -371,6 +407,22 @@
           }
         ],
         "body": "Start with one useful idea.",
+        "images": []
+      },
+      {
+        "templateId": "signal-editorial-takeaways",
+        "headline": "Slow the pace before **your close**",
+        "items": [
+          {
+            "title": "Split long sequences",
+            "body": "Keep three ruled rows per slide cleanly."
+          },
+          {
+            "title": "Focus on one next move",
+            "body": "Drop extra options so the CTA lands cleanly."
+          }
+        ],
+        "body": "Use two crisp bullets with breathing room.",
         "images": []
       },
       {
@@ -578,6 +630,26 @@
             }
           }
         ]
+      },
+      {
+        "templateId": "signal-annotated-example",
+        "headline": "Vague prompts create **generic filler**",
+        "body": "Without bounds, models default to clichés.",
+        "exampleTitle": "Common mistake",
+        "exampleBody": "Write a professional LinkedIn post about AI automation.",
+        "exampleNote": "Result: generic hooks with zero specifics",
+        "stampLabel": "AVOID",
+        "items": [
+          {
+            "title": "Lock the audience",
+            "body": "Name the exact reader and their real bottleneck."
+          },
+          {
+            "title": "Add output bounds",
+            "body": "Cap line count and require one concrete example."
+          }
+        ],
+        "images": []
       },
       {
         "templateId": "signal-cta",
@@ -668,6 +740,22 @@
         "images": []
       },
       {
+        "templateId": "signal-editorial-takeaways",
+        "headline": "CTA 前留兩個 **Editorial focus**",
+        "items": [
+          {
+            "title": "Split 連續編號",
+            "body": "每頁最多 3 行 rules，掃讀零壓力。"
+          },
+          {
+            "title": "Focus 一個 action",
+            "body": "收起次要雜訊，直接引導去 CTA。"
+          }
+        ],
+        "body": "Hairline bullet rows 放慢閱讀節奏。",
+        "images": []
+      },
+      {
         "templateId": "signal-vertical-timeline",
         "headline": "用 AI 設計更清晰的 workflow",
         "items": [
@@ -874,6 +962,26 @@
         ]
       },
       {
+        "templateId": "signal-annotated-example",
+        "headline": "AI Prompt 太籠統，只會出 **generic** 套話",
+        "body": "先定好輸出邊界，先至穩定。",
+        "exampleTitle": "常見 Prompt 寫法",
+        "exampleBody": "Write a post about AI workflow, 語氣要專業。",
+        "exampleNote": "Result: 每次輸出都要重寫",
+        "stampLabel": "AVOID",
+        "items": [
+          {
+            "title": "Lock audience 痛點",
+            "body": "寫清讀者角色同真實情境。"
+          },
+          {
+            "title": "Set output 格式",
+            "body": "限定結構同最多兩行描述。"
+          }
+        ],
+        "images": []
+      },
+      {
         "templateId": "signal-cta",
         "headline": "用 AI 設計更清晰的 workflow",
         "action": "Next",
@@ -959,6 +1067,22 @@
           }
         ],
         "body": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+        "images": []
+      },
+      {
+        "templateId": "signal-editorial-takeaways",
+        "headline": "滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿滿",
+        "items": [
+          {
+            "title": "點點點點點點點點點點點點點點點點點點點點點點點點",
+            "body": "說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明"
+          },
+          {
+            "title": "點點點點點點點點點點點點點點點點點點點點點點點點",
+            "body": "說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明說明"
+          }
+        ],
+        "body": "結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結結",
         "images": []
       },
       {
@@ -1166,6 +1290,30 @@
             }
           }
         ]
+      },
+      {
+        "templateId": "signal-annotated-example",
+        "headline": "清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清清",
+        "body": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+        "exampleTitle": "例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例例",
+        "exampleBody": "內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內內",
+        "exampleNote": "備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備備",
+        "stampLabel": "AVOID",
+        "items": [
+          {
+            "title": "標標標標標標標標標標標標標標標標標標標標標標",
+            "body": "明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明"
+          },
+          {
+            "title": "標標標標標標標標標標標標標標標標標標標標標標",
+            "body": "明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明"
+          },
+          {
+            "title": "標標標標標標標標標標標標標標標標標標標標標標",
+            "body": "明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明明"
+          }
+        ],
+        "images": []
       },
       {
         "templateId": "signal-cta",

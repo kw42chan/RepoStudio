@@ -124,7 +124,7 @@ export const carouselSlideSchema = z.object({
   visualDirection: z.string(),
   intent: z.enum(SLIDE_INTENTS).optional(),
   preferredPatternIds: z.array(z.string()).max(5).optional(),
-  patternContent: z.object({ items: z.array(z.object({title:z.string(),body:z.string()})).max(6).optional(), metric:z.string().optional(), unit:z.string().optional(), action:z.string().optional(), prompt:z.string().optional(), outcome:z.string().optional(), recommendation:z.string().optional(), badge:z.string().optional(), takeaway:z.string().optional() }).optional(),
+  patternContent: z.object({ items: z.array(z.object({title:z.string(),body:z.string()})).max(6).optional(), startNumber:z.coerce.number().int().min(1).max(99).optional(), keyword:z.string().optional(), align:z.enum(["left", "center"]).optional(), metric:z.string().optional(), unit:z.string().optional(), action:z.string().optional(), prompt:z.string().optional(), outcome:z.string().optional(), recommendation:z.string().optional(), badge:z.string().optional(), badgeColor:slideHexSchema.optional(), takeaway:z.string().optional(), exampleTitle:z.string().optional(), exampleBody:z.string().optional(), exampleNote:z.string().optional(), stampLabel:z.string().optional() }).optional(),
   templateId: z.string().optional(),
   layout: z.enum(["default", "grid-2x3"]).optional(),
   gridCells: z.array(gridCellSchema).optional(),

@@ -7,23 +7,28 @@ import type { CarouselSlide, SlideImageAsset, SlideSurface } from "@/lib/types";
 interface SlideSurfaceControlsProps {
   slide: CarouselSlide;
   assets?: SlideImageAsset[];
+  coverPhotoAssetId?: string;
   onAsset?: (asset: SlideImageAsset) => void;
+  onRemoveAsset?: (assetId: string) => void | Promise<void>;
   onChange: (patch: Pick<CarouselSlide, "surface" | "accentOverride">) => void;
 }
 
 /**
- * Cover-only background photo + dim scrim controls.
+ * Cover & CTA background photo + dim/light-fade scrim controls.
  * Deck-wide visual style and surface presets live in the top Visual Template bar.
  */
 export function SlideSurfaceControls({
   slide,
   assets = [],
+  coverPhotoAssetId,
   onAsset,
+  onRemoveAsset,
   onChange,
 }: SlideSurfaceControlsProps) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const photoSurface = slide.surface?.kind === "photo" ? slide.surface : undefined;
+  const isCta = slide.role === "cta";
 
   function enablePhoto(assetId: string) {
     if (!assetId) {
@@ -37,7 +42,7 @@ export function SlideSurfaceControls({
         focalPoint: photoSurface?.focalPoint ?? { x: 0.5, y: 0.35 },
         zoom: photoSurface?.zoom ?? 1,
         dim: photoSurface?.dim ?? 0.55,
-        dimStyle: photoSurface?.dimStyle ?? "bottom-gradient",
+        dimStyle: photoSurface?.dimStyle ?? (isCta ? "light-fade" : "bottom-gradient"),
       },
       accentOverride: slide.accentOverride,
     });
@@ -78,23 +83,40 @@ export function SlideSurfaceControls({
   return (
     <div className="space-y-2.5 rounded-md border bg-muted/20 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium">Cover background photo (optional)</span>
-        {photoSurface && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 px-2 text-[11px]"
-            onClick={() =>
-              onChange({
-                surface: { kind: "inherit" },
-                accentOverride: slide.accentOverride,
-              })
-            }
-          >
-            Remove photo
-          </Button>
-        )}
+        <span className="text-xs font-medium">
+          {isCta ? "CTA bookend photo (optional)" : "Cover background photo (optional)"}
+        </span>
+        <div className="flex items-center gap-1">
+          {isCta && coverPhotoAssetId && photoSurface?.assetId !== coverPhotoAssetId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              onClick={() => enablePhoto(coverPhotoAssetId)}
+            >
+              Reuse cover photo
+            </Button>
+          )}
+          {photoSurface && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              onClick={() => {
+                const removedId = photoSurface.assetId;
+                onChange({
+                  surface: { kind: "inherit" },
+                  accentOverride: slide.accentOverride,
+                });
+                void onRemoveAsset?.(removedId);
+              }}
+            >
+              Remove photo
+            </Button>
+          )}
+        </div>
       </div>
 
       {photoError && (
@@ -146,12 +168,12 @@ export function SlideSurfaceControls({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs">
               <span>Dim overlay ({Math.round((photoSurface.dim ?? 0.55) * 100)}%)</span>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1">
                 <Button
                   type="button"
                   size="sm"
                   variant={
-                    (photoSurface.dimStyle ?? "bottom-gradient") === "bottom-gradient"
+                    (photoSurface.dimStyle ?? (isCta ? "light-fade" : "bottom-gradient")) === "bottom-gradient"
                       ? "secondary"
                       : "ghost"
                   }
@@ -159,6 +181,19 @@ export function SlideSurfaceControls({
                   onClick={() => patchPhoto({ dimStyle: "bottom-gradient" })}
                 >
                   Bottom gradient
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={
+                    (photoSurface.dimStyle ?? (isCta ? "light-fade" : "bottom-gradient")) === "light-fade"
+                      ? "secondary"
+                      : "ghost"
+                  }
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => patchPhoto({ dimStyle: "light-fade" })}
+                >
+                  Light fade
                 </Button>
                 <Button
                   type="button"

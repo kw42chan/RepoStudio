@@ -99,6 +99,32 @@ export function CarouselEditor({
   const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(null);
   const exportRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  async function removeUnusedAsset(
+    assetId: string,
+    skip: { slideId: string; slotId?: string }
+  ) {
+    const stillUsedElsewhere = carousel.slides.some(
+      (s) =>
+        ((s.id !== skip.slideId || skip.slotId !== undefined) &&
+          s.surface?.kind === "photo" &&
+          s.surface.assetId === assetId) ||
+        s.media?.some(
+          (m) =>
+            m.assetId === assetId &&
+            !(s.id === skip.slideId && m.slotId === skip.slotId)
+        )
+    );
+    if (stillUsedElsewhere) return;
+    const asset = assets.find((a) => a.id === assetId);
+    if (!asset || !asset.url.startsWith("/api/image-assets/")) return;
+    const response = await fetch(`/api/image-assets/${assetId}`, {
+      method: "DELETE",
+    }).catch(() => null);
+    if (response?.ok) {
+      setAssets((current) => current.filter((a) => a.id !== assetId));
+    }
+  }
+
   const effectivePrimary = carousel.primaryColor || primaryColor;
   const effectiveSecondary = carousel.secondaryColor || secondaryColor;
   const effectiveTextColor = carousel.textColor || "";
@@ -215,39 +241,47 @@ export function CarouselEditor({
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[190px] space-y-1">
               <Label className="text-xs">Design Style (all slides)</Label>
-              <Select
-                value={carousel.design?.skinId ?? "warm-field-guide"}
-                onValueChange={(v) => {
-                  if (!v) return;
-                  const nextDesign = normalizeBrandDesign({
-                    ...normalizeBrandDesign(carousel.design),
-                    skinId: v as CarouselSkinId,
-                  });
-                  onChange({
-                    ...carousel,
-                    design: nextDesign,
-                    slides: carousel.slides.map((slide) => ({
-                      ...slide,
-                      surface:
-                        slide.surface?.kind === "photo"
-                          ? slide.surface
-                          : { kind: "inherit" },
-                      accentOverride: undefined,
-                    })),
-                  });
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CAROUSEL_SKINS.map((skin) => (
-                    <SelectItem key={skin.id} value={skin.id}>
-                      {skin.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {(() => {
+                const selectedSkin =
+                  CAROUSEL_SKINS.find((skin) => skin.id === carousel.design?.skinId) ??
+                  CAROUSEL_SKINS[0];
+                return (
+                  <Select
+                    value={selectedSkin.id}
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      const nextDesign = normalizeBrandDesign({
+                        ...normalizeBrandDesign(carousel.design),
+                        skinId: v as CarouselSkinId,
+                      });
+                      onChange({
+                        ...carousel,
+                        design: nextDesign,
+                        secondaryColor: undefined,
+                        slides: carousel.slides.map((slide) => ({
+                          ...slide,
+                          surface:
+                            slide.surface?.kind === "photo"
+                              ? slide.surface
+                              : { kind: "inherit" },
+                          accentOverride: undefined,
+                        })),
+                      });
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue>{selectedSkin.name}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CAROUSEL_SKINS.map((skin) => (
+                        <SelectItem key={skin.id} value={skin.id}>
+                          {skin.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                );
+              })()}
             </div>
 
             <div className="w-[155px] space-y-1">
@@ -849,27 +883,46 @@ export function CarouselEditor({
                 />
 
                 {activeTemplate &&
-                  (activeSlideIdx === 0 || activeSlide.role === "cover") && (
+                  (activeSlideIdx === 0 ||
+                    activeSlide.role === "cover" ||
+                    activeSlide.role === "cta") && (
                     <SlideSurfaceControls
                       slide={activeSlide}
                       assets={assets}
+                      coverPhotoAssetId={
+                        carousel.slides[0]?.surface?.kind === "photo"
+                          ? carousel.slides[0].surface.assetId
+                          : undefined
+                      }
                       onAsset={(asset) =>
                         setAssets((current) => [...current, asset])
+                      }
+                      onRemoveAsset={(assetId) =>
+                        removeUnusedAsset(assetId, { slideId: activeSlide.id })
                       }
                       onChange={(patch) => updateSlide(activeSlide.id, patch)}
                     />
                   )}
 
                 <div className="space-y-1">
-                  <SlideMediaControls slide={activeSlide} assets={assets} onChange={next => updateSlide(activeSlide.id,next)} onAsset={asset => setAssets(current => [...current,asset])}/>
+                  <SlideMediaControls
+                    slide={activeSlide}
+                    assets={assets}
+                    onChange={(next) => updateSlide(activeSlide.id, next)}
+                    onAsset={(asset) => setAssets((current) => [...current, asset])}
+                    onRemoveAsset={(assetId, slotId) =>
+                      removeUnusedAsset(assetId, { slideId: activeSlide.id, slotId })
+                    }
+                  />
                   {activeSlide.selectionReason && <p className="text-xs text-muted-foreground">{activeSlide.selectionReason}</p>}
                   <PatternContentControls slide={activeSlide} onChange={next => updateSlide(activeSlide.id, next)} />
                   {fitReports.filter(r=>r.id===activeSlide.id).flatMap(r=>[...r.errors,...r.notes]).map(message=><p key={message} role="status" className="text-xs text-amber-800">{message}</p>)}
                   {cjkCopyWarnings(`${activeSlide.headline}\n${activeSlide.body}`).map(message=><p key={message} className="text-xs text-amber-800">{message}</p>)}
                   {fitReports.some(r=>r.id===activeSlide.id&&r.errors.length>0) && compatibleFitAlternatives(activeSlide,assets).map(pattern=><Button key={pattern.id} type="button" size="sm" variant="outline" onClick={()=>updateSlide(activeSlide.id,applyPattern(activeSlide,pattern.id))}>Try {pattern.styleLabel ?? pattern.id}</Button>)}
                   <Label htmlFor={`${carousel.platform}-headline`} className="text-xs">Headline</Label>
-                  <Input
+                  <Textarea
                     id={`${carousel.platform}-headline`}
+                    rows={2}
                     value={activeSlide.headline}
                     onChange={(e) =>
                       updateSlide(activeSlide.id, {
@@ -877,6 +930,9 @@ export function CarouselEditor({
                       })
                     }
                   />
+                  <p className="text-[11px] text-muted-foreground">
+                    Press Enter for a line break · wrap phrases in **text** to highlight.
+                  </p>
                 </div>
 
                 <div className="space-y-1">

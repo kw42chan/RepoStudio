@@ -604,7 +604,7 @@ export function SlideCanvas({
             display: "flex",
             flexDirection: "column",
             justifyContent:
-              slide.surface?.kind === "photo"
+              slide.surface?.kind === "photo" || slide.role === "cta"
                 ? "flex-end"
                 : showLockup
                   ? "center"

@@ -62,7 +62,7 @@ export async function resolvePublicAddress(
     if (records.length === 0 || records.some((entry) => isPrivateIp(entry.address))) {
       return null;
     }
-    const chosen = records[0];
+    const chosen = records.find((entry) => entry.family === 4) ?? records[0];
     return { url, address: chosen.address, family: chosen.family };
   } catch {
     return null;

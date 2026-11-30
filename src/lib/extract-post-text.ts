@@ -158,3 +158,216 @@ export function linkedInEmbedUrls(pageUrl: string): string[] {
     (urn) => `https://www.linkedin.com/embed/feed/update/${urn}`
   );
 }
+
+export function instagramEmbedUrls(pageUrl: string): string[] {
+  try {
+    const parsed = new URL(pageUrl);
+    if (!parsed.hostname.toLowerCase().includes("instagram.")) return [];
+    const match = parsed.pathname.match(/^\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/i);
+    if (!match) return [];
+    return [`https://www.instagram.com/p/${match[1]}/embed/captioned/`];
+  } catch {
+    return [];
+  }
+}
+
+export function extractInstagramEmbedCaption(html: string): string | undefined {
+  const block = readMarkedBlock(html, 'class="Caption"');
+  if (!block) return undefined;
+  const userMatch = html.match(
+    /<a[^>]*class="CaptionUsername"[^>]*>([^<]+)<\/a>/i
+  );
+  let cleaned = block;
+  if (userMatch?.[1]) {
+    const handle = decodeEntities(userMatch[1]).trim();
+    if (cleaned.startsWith(handle)) {
+      cleaned = cleaned.slice(handle.length).trim();
+    }
+  }
+  cleaned = cleaned
+    .replace(/\n*(?:View all \d+ comments|Add a comment\.{3}|See more on Instagram)\s*$/i, "")
+    .trim();
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+export function unwrapInstagramOgDescription(text: string): string {
+  const match = text.match(
+    /^[\d,.kKmMbB\s]+likes?,\s*[\d,.kKmMbB\s]+comments?\s*-\s*[^:]+:\s*"([\s\S]+)"\.?\s*$/
+  );
+  if (match?.[1]) return match[1].trim();
+  const quoted = text.match(/^[^:]{4,100}on [^:]{4,40}:\s*"([\s\S]+)"\.?\s*$/);
+  if (quoted?.[1]) return quoted[1].trim();
+  return text;
+}
+
+export function isInstagramBoilerplate(text: string): boolean {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return true;
+  return (
+    /^(?:log in|sign up|create an account)\b/i.test(normalized) ||
+    /see photos,?\s*videos and more/i.test(normalized) ||
+    /^welcome back to instagram/i.test(normalized)
+  );
+}
+
+function collectThreadsTexts(node: unknown, out: string[], seen: Set<string>) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectThreadsTexts(item, out, seen);
+    return;
+  }
+  const obj = node as Record<string, unknown>;
+  if (Array.isArray(obj.thread_items)) {
+    const parts: string[] = [];
+    for (const entry of obj.thread_items) {
+      if (!entry || typeof entry !== "object") continue;
+      const post = (entry as { post?: unknown }).post;
+      if (!post || typeof post !== "object") continue;
+      const captionText = (post as { caption?: { text?: unknown } }).caption?.text;
+      let text = typeof captionText === "string" ? captionText.trim() : "";
+      if (!text) {
+        const fragments = (
+          post as {
+            text_post_app_info?: {
+              text_fragments?: { fragments?: Array<{ plaintext?: unknown }> };
+            };
+          }
+        ).text_post_app_info?.text_fragments?.fragments;
+        if (Array.isArray(fragments)) {
+          text = fragments
+            .map((f) => (typeof f?.plaintext === "string" ? f.plaintext : ""))
+            .join("")
+            .trim();
+        }
+      }
+      if (text) parts.push(text);
+    }
+    const combined = parts.join("\n\n").trim();
+    if (combined && !seen.has(combined)) {
+      seen.add(combined);
+      out.push(combined);
+    }
+  }
+  for (const value of Object.values(obj)) {
+    collectThreadsTexts(value, out, seen);
+  }
+}
+
+export function extractThreadsPosts(html: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const scripts = html.matchAll(
+    /<script[^>]*type=["']application\/json["'][^>]*>([\s\S]*?)<\/script>/gi
+  );
+  for (const script of scripts) {
+    const body = script[1];
+    if (!body.includes("thread_items")) continue;
+    try {
+      collectThreadsTexts(JSON.parse(body), out, seen);
+    } catch {
+      continue;
+    }
+  }
+  return out;
+}
+
+export function isThreadsBioOrBoilerplate(text: string): boolean {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return true;
+  return (
+    /\b\d+(?:\.\d+)?[kmb]?\s+followers\b/i.test(normalized) ||
+    /\bsee the latest conversations with\b/i.test(normalized) ||
+    /\blog in or sign up\b/i.test(normalized) ||
+    /^(?:threads|log in|sign up)\s*$/i.test(normalized)
+  );
+}
+
+export function youtubeVideoId(rawUrl: string): string | undefined {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.toLowerCase();
+    if (host === "youtu.be") {
+      const id = url.pathname.replace(/^\/+/, "").split("/")[0];
+      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : undefined;
+    }
+    if (!host.includes("youtube.")) return undefined;
+    const v = url.searchParams.get("v");
+    if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+    const match = url.pathname.match(
+      /^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/
+    );
+    return match?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+export interface YouTubeCaptionTrack {
+  baseUrl: string;
+  languageCode?: string;
+  kind?: string;
+}
+
+export function extractYouTubeCaptionTracks(
+  html: string
+): YouTubeCaptionTrack[] {
+  const match = html.match(/"captionTracks"\s*:\s*(\[[\s\S]*?\])\s*[,}]/);
+  if (!match) return [];
+  try {
+    const raw = JSON.parse(match[1]) as Array<{
+      baseUrl?: unknown;
+      languageCode?: unknown;
+      kind?: unknown;
+    }>;
+    const tracks = raw
+      .filter((t) => typeof t?.baseUrl === "string" && t.baseUrl.startsWith("http"))
+      .map((t) => ({
+        baseUrl: String(t.baseUrl),
+        languageCode:
+          typeof t.languageCode === "string" ? t.languageCode : undefined,
+        kind: typeof t.kind === "string" ? t.kind : undefined,
+      }));
+    return tracks.sort((a, b) => {
+      const aAsr = a.kind === "asr" ? 1 : 0;
+      const bAsr = b.kind === "asr" ? 1 : 0;
+      if (aAsr !== bAsr) return aAsr - bAsr;
+      const aEn = a.languageCode?.startsWith("en") ? 0 : 1;
+      const bEn = b.languageCode?.startsWith("en") ? 0 : 1;
+      return aEn - bEn;
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function parseYouTubeCaptions(payload: string): string {
+  const trimmed = payload.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("{")) {
+    try {
+      const json = JSON.parse(trimmed) as {
+        events?: Array<{ segs?: Array<{ utf8?: unknown }> }>;
+      };
+      const lines = (json.events ?? [])
+        .map((ev) =>
+          (ev.segs ?? [])
+            .map((seg) => (typeof seg?.utf8 === "string" ? seg.utf8 : ""))
+            .join("")
+            .replace(/\s+/g, " ")
+            .trim()
+        )
+        .filter((line) => line && line !== "\n");
+      return lines.join(" ").replace(/\s+/g, " ").trim();
+    } catch {
+      return "";
+    }
+  }
+  const chunks: string[] = [];
+  for (const match of trimmed.matchAll(/<(?:text|p)\b[^>]*>([\s\S]*?)<\/(?:text|p)>/gi)) {
+    const clean = decodeEntities(match[1].replace(/<[^>]+>/g, " "))
+      .replace(/\s+/g, " ")
+      .trim();
+    if (clean) chunks.push(clean);
+  }
+  return chunks.join(" ").replace(/\s+/g, " ").trim();
+}

@@ -147,7 +147,7 @@ export type SlideSurface =
       zoom?: number;
       /** 0..0.90 scrim opacity (default 0.55). */
       dim?: number;
-      dimStyle?: "bottom-gradient" | "uniform";
+      dimStyle?: "bottom-gradient" | "uniform" | "light-fade";
     };
 
 export interface CarouselSlide {
@@ -157,8 +157,12 @@ export interface CarouselSlide {
   media?: SlideMediaPlacement[];
   patternContent?: {
     items?: Array<{ title: string; body: string }>;
+    startNumber?: number;
+    keyword?: string;
+    align?: "left" | "center";
     metric?: string; unit?: string; action?: string; prompt?: string;
-    outcome?: string; recommendation?: string; badge?: string; takeaway?: string;
+    outcome?: string; recommendation?: string; badge?: string; badgeColor?: string; takeaway?: string;
+    exampleTitle?: string; exampleBody?: string; exampleNote?: string; stampLabel?: string;
   };
   id: string;
   slideNumber: number;

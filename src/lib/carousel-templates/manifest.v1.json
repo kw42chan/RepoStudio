@@ -953,13 +953,16 @@
           "headline"
         ],
         "optional": [
-          "body"
+          "body",
+          "metric",
+          "unit",
+          "badge"
         ]
       },
       "productionFallbackId": "body-narrative-default",
       "preview": {
         "thumbnailKey": "signal-statement",
-        "description": "A memorable claim or transition; use when structured data is absent."
+        "description": "A memorable claim or transition; supports optional poster stat & teaser count pills."
       },
       "pattern": {
         "familyId": "editorial-signal",
@@ -971,7 +974,10 @@
           "headline"
         ],
         "optionalSlots": [
-          "body"
+          "body",
+          "metric",
+          "unit",
+          "badge"
         ],
         "imageSlots": [],
         "contentLimits": {
@@ -981,7 +987,10 @@
           "maxItems": 0,
           "itemTitleMax": 9,
           "itemBodyMax": 15,
-          "fieldMax": {}
+          "fieldMax": {
+            "metric": 6,
+            "unit": 32
+          }
         },
         "density": "light",
         "supportedModes": [
@@ -1010,13 +1019,16 @@
           "items"
         ],
         "optional": [
-          "body"
+          "body",
+          "startNumber",
+          "takeaway",
+          "badge"
         ]
       },
       "productionFallbackId": "body-narrative-default",
       "preview": {
         "thumbnailKey": "signal-numbered-list",
-        "description": "Exactly three parallel rules; do not imply a sequence."
+        "description": "Three numbered points with optional startNumber continuation and transition takeaway."
       },
       "pattern": {
         "familyId": "editorial-signal",
@@ -1029,7 +1041,10 @@
           "items"
         ],
         "optionalSlots": [
-          "body"
+          "body",
+          "startNumber",
+          "takeaway",
+          "badge"
         ],
         "imageSlots": [],
         "contentLimits": {
@@ -1039,7 +1054,9 @@
           "maxItems": 3,
           "itemTitleMax": 9,
           "itemBodyMax": 15,
-          "fieldMax": {}
+          "fieldMax": {
+            "takeaway": 48
+          }
         },
         "density": "dense",
         "supportedModes": [
@@ -1047,9 +1064,69 @@
           "dark"
         ],
         "rendererVariant": "signal-numbered-list",
-        "selectionGuidance": "Exactly three parallel rules; do not imply a sequence."
+        "selectionGuidance": "Three numbered points; set startNumber to continue numbering across multiple slides."
       },
       "styleLabel": "Numbered list"
+    },
+    {
+      "id": "signal-editorial-takeaways",
+      "version": 1,
+      "category": "body-narrative",
+      "intent": "explain",
+      "layout": "default",
+      "implementationStatus": "rendered",
+      "showInStylePicker": true,
+      "roles": [
+        "body"
+      ],
+      "slots": {
+        "required": [
+          "headline",
+          "items"
+        ],
+        "optional": [
+          "body",
+          "badge"
+        ]
+      },
+      "productionFallbackId": "body-narrative-default",
+      "preview": {
+        "thumbnailKey": "signal-editorial-takeaways",
+        "description": "2–4 hairline-divided bullet takeaways for overviews or pre-CTA advisories."
+      },
+      "pattern": {
+        "familyId": "editorial-signal",
+        "release": "first",
+        "intentTags": [
+          "sequence-summary"
+        ],
+        "requiredSlots": [
+          "headline",
+          "items"
+        ],
+        "optionalSlots": [
+          "body",
+          "badge"
+        ],
+        "imageSlots": [],
+        "contentLimits": {
+          "headlineMax": 42,
+          "bodyMax": 48,
+          "minItems": 2,
+          "maxItems": 4,
+          "itemTitleMax": 24,
+          "itemBodyMax": 48,
+          "fieldMax": {}
+        },
+        "density": "balanced",
+        "supportedModes": [
+          "light",
+          "dark"
+        ],
+        "rendererVariant": "signal-editorial-takeaways",
+        "selectionGuidance": "Use for 2–4 scannable category bullets or pre-CTA advisory takeaways."
+      },
+      "styleLabel": "Editorial takeaways"
     },
     {
       "id": "signal-vertical-timeline",
@@ -1087,7 +1164,8 @@
           "items"
         ],
         "optionalSlots": [
-          "body"
+          "body",
+          "badge"
         ],
         "imageSlots": [],
         "contentLimits": {
@@ -1563,6 +1641,81 @@
       "styleLabel": "Prompt to outcome"
     },
     {
+      "id": "signal-annotated-example",
+      "version": 1,
+      "category": "body-narrative",
+      "intent": "explain",
+      "layout": "default",
+      "implementationStatus": "rendered",
+      "showInStylePicker": true,
+      "roles": [
+        "body"
+      ],
+      "slots": {
+        "required": [
+          "headline",
+          "items"
+        ],
+        "optional": [
+          "body",
+          "exampleTitle",
+          "exampleBody",
+          "exampleNote",
+          "stampLabel",
+          "badge"
+        ]
+      },
+      "productionFallbackId": "body-narrative-default",
+      "preview": {
+        "thumbnailKey": "signal-annotated-example",
+        "description": "Annotated quote/mockup card with optional corner stamp and 1–3 action takeaways."
+      },
+      "pattern": {
+        "familyId": "editorial-signal",
+        "release": "first",
+        "intentTags": [
+          "evidence",
+          "claim"
+        ],
+        "requiredSlots": [
+          "headline",
+          "items"
+        ],
+        "optionalSlots": [
+          "body",
+          "exampleTitle",
+          "exampleBody",
+          "exampleNote",
+          "stampLabel",
+          "badge"
+        ],
+        "imageSlots": [],
+        "contentLimits": {
+          "headlineMax": 42,
+          "bodyMax": 46,
+          "minItems": 1,
+          "maxItems": 3,
+          "itemTitleMax": 24,
+          "itemBodyMax": 48,
+          "fieldMax": {
+            "exampleTitle": 36,
+            "exampleBody": 120,
+            "exampleNote": 60,
+            "stampLabel": 14,
+            "badge": 48
+          }
+        },
+        "density": "balanced",
+        "supportedModes": [
+          "light",
+          "dark"
+        ],
+        "rendererVariant": "signal-annotated-example",
+        "selectionGuidance": "Pair a concrete quote or example bubble (with optional stamp) and 1–3 takeaway rows."
+      },
+      "styleLabel": "Annotated example"
+    },
+    {
       "id": "signal-cta",
       "version": 1,
       "category": "cta-close",
@@ -1578,12 +1731,15 @@
           "headline",
           "action"
         ],
-        "optional": []
+        "optional": [
+          "keyword",
+          "badge"
+        ]
       },
       "productionFallbackId": "cta-action-close",
       "preview": {
         "thumbnailKey": "signal-cta",
-        "description": "One final action with no supporting paragraph."
+        "description": "Final CTA; add a trigger keyword for centered comment/DM conversion."
       },
       "pattern": {
         "familyId": "editorial-signal",
@@ -1595,7 +1751,10 @@
           "headline",
           "action"
         ],
-        "optionalSlots": [],
+        "optionalSlots": [
+          "keyword",
+          "badge"
+        ],
         "imageSlots": [],
         "contentLimits": {
           "headlineMax": 32,
@@ -1605,7 +1764,8 @@
           "itemTitleMax": 12,
           "itemBodyMax": 20,
           "fieldMax": {
-            "action": 28
+            "action": 40,
+            "keyword": 24
           }
         },
         "density": "light",
@@ -1654,7 +1814,8 @@
           "items"
         ],
         "optionalSlots": [
-          "body"
+          "body",
+          "badge"
         ],
         "imageSlots": [],
         "contentLimits": {

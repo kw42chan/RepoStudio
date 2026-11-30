@@ -29,8 +29,8 @@ describe("Phase 4.0 contracts", () => {
   });
 
   it("enables first-release renderers and keeps deferred patterns behind rendered fallbacks", () => {
-    expect(patterns).toHaveLength(15);
-    expect(selected).toHaveLength(9);
+    expect(patterns).toHaveLength(17);
+    expect(selected).toHaveLength(11);
     for (const t of patterns) {
       const deferred = t.pattern?.release === "deferred";
       expect(resolveGraphicsStyleId(t.id).invalid).toBe(deferred);

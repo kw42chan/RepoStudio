@@ -3,7 +3,7 @@ import { CAROUSEL_FONTS, CAROUSEL_SKINS, normalizeBrandDesign, resolveFont, type
 
 export function BrandTypographyControls({ value, onChange }: { value?: BrandDesignSettingsV1; onChange: (value: BrandDesignSettingsV1) => void }) {
   const design = normalizeBrandDesign(value);
-  const activeSkin: CarouselSkinId = design.skinId ?? "warm-field-guide";
+  const activeSkin: CarouselSkinId = design.skinId ?? "editorial-spine";
   return <div className="space-y-4">
     <fieldset className="rounded-lg border p-4 space-y-3">
       <legend className="px-1 text-sm font-medium">Carousel design style</legend>
@@ -50,9 +50,27 @@ export function BrandTypographyControls({ value, onChange }: { value?: BrandDesi
                   </div>
                 )}
                 {skin.id === "midnight-signal" && (
-                  <div className="flex h-full flex-col justify-between p-2">
-                    <div className="h-2 w-1/2 rounded-xs" style={{ background: skin.ink }} />
-                    <div className="h-6 w-full rounded-xs border" style={{ background: "rgba(255,255,255,0.08)", borderColor: "rgba(255,255,255,0.18)", borderLeft: `3px solid ${skin.accent}` }} />
+                  <div
+                    className="flex h-full flex-col justify-between p-2"
+                    style={{
+                      background:
+                        "radial-gradient(circle at 50% 42%, rgba(201,107,84,0.22) 0%, transparent 68%), #161210",
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="h-1 w-8 rounded-full" style={{ background: "rgba(255,255,255,0.4)" }} />
+                      <div className="h-2.5 w-6 rounded-full border" style={{ borderColor: "rgba(255,255,255,0.28)" }} />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="border-t pt-1 flex items-center gap-1" style={{ borderColor: "rgba(255,255,255,0.12)" }}>
+                        <div className="h-1.5 w-2 rounded-xs" style={{ background: skin.accent }} />
+                        <div className="h-1.5 w-10 rounded-xs" style={{ background: skin.ink }} />
+                      </div>
+                      <div className="border-t pt-1 flex items-center gap-1" style={{ borderColor: "rgba(255,255,255,0.12)" }}>
+                        <div className="h-1.5 w-2 rounded-xs" style={{ background: skin.accent }} />
+                        <div className="h-1.5 w-8 rounded-xs" style={{ background: skin.ink, opacity: 0.75 }} />
+                      </div>
+                    </div>
                   </div>
                 )}
                 {skin.id === "soft-editorial" && (

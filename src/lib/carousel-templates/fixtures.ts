@@ -4,9 +4,12 @@ import type { CarouselPatternContract } from "./schema";
 export const patternFixtureSlideSchema = z.object({
   templateId: z.string(), headline: z.string(), body: z.string().optional(),
   items: z.array(z.object({ title: z.string(), body: z.string() }).strict()).optional(),
+  startNumber: z.number().int().min(1).max(99).optional(), keyword: z.string().optional(),
   metric: z.string().optional(), unit: z.string().optional(), action: z.string().optional(),
   prompt: z.string().optional(), outcome: z.string().optional(), badge: z.string().optional(),
   recommendation: z.string().optional(), takeaway: z.string().optional(),
+  exampleTitle: z.string().optional(), exampleBody: z.string().optional(),
+  exampleNote: z.string().optional(), stampLabel: z.string().optional(),
   images: z.array(z.object({ slotId: z.string(), assetId: z.string(), focalPoint: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }) }).strict()),
 }).strict();
 

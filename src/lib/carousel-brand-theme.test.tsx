@@ -136,7 +136,58 @@ describe("brand typography", () => {
       );
       expect(bodyHtml).toContain('data-editorial-spine="right"');
       expect(bodyHtml).toContain('data-editorial-spine="tab"');
+      expect(bodyHtml).toContain("background:radial-gradient");
+      expect(bodyHtml).toContain("color:#181715");
     }
+
+    const ctaPhotoSlide: CarouselSlide = {
+      id: "s3",
+      slideNumber: 3,
+      role: "cta",
+      headline: "用 **RepoStudio** 出品",
+      body: "",
+      visualDirection: "",
+      templateId: "signal-cta",
+      patternContent: { action: "收藏這套結構", badge: "少用空泛指令 | 直接開工" },
+      surface: { kind: "photo", assetId: "cover-photo-1", dim: 0.5, dimStyle: "light-fade" },
+    };
+    const ctaHtml = renderToStaticMarkup(
+      <SlideCanvas
+        slide={ctaPhotoSlide}
+        totalSlides={3}
+        template={BUILT_IN_VISUAL_TEMPLATES[0]}
+        primaryColor="#E25319"
+        secondaryColor="#121316"
+        brandHandle="@darwinchan"
+        platform="instagram"
+        aspectRatio="4:5"
+        design={design}
+        assets={assets}
+        fullResolution
+      />
+    );
+    expect(ctaHtml).toContain('data-surface-scrim="light-fade"');
+    expect(ctaHtml).toContain("bottom:132px");
+    expect(ctaHtml).toContain("rgba(246, 241, 234");
+    expect(ctaHtml).toContain("color:#181715");
+    expect(ctaHtml).toContain("linear-gradient(to top");
+
+    const ctaNoPhotoHtml = renderToStaticMarkup(
+      <SlideCanvas
+        slide={{ ...ctaPhotoSlide, surface: { kind: "inherit" } }}
+        totalSlides={3}
+        template={BUILT_IN_VISUAL_TEMPLATES[0]}
+        primaryColor="#E25319"
+        secondaryColor="#121316"
+        brandHandle="@darwinchan"
+        platform="instagram"
+        aspectRatio="4:5"
+        design={design}
+        assets={assets}
+        fullResolution
+      />
+    );
+    expect(ctaNoPhotoHtml).toContain("justify-content:flex-end");
 
     const customBrandHtml = renderToStaticMarkup(
       <SlideCanvas
@@ -155,5 +206,73 @@ describe("brand typography", () => {
     expect(customBrandHtml).toContain("background:#ffffff");
     expect(customBrandHtml).toContain("color:#121316");
     expect(customBrandHtml).not.toContain("#e25319");
+
+    const nonSpinePhotoHtml = renderToStaticMarkup(
+      <SlideCanvas
+        slide={{
+          ...coverSlide,
+          patternContent: { badge: "TESTING | SECOND PILL" },
+        }}
+        totalSlides={2}
+        template={BUILT_IN_VISUAL_TEMPLATES[0]}
+        primaryColor="#1D4ED8"
+        secondaryColor="#0F172A"
+        brandHandle="@yourbrand"
+        platform="instagram"
+        aspectRatio="4:5"
+        design={{ ...design, skinId: "warm-field-guide" }}
+        assets={assets}
+        fullResolution
+      />
+    );
+    expect(nonSpinePhotoHtml).toContain("border-radius:999px");
+    expect(nonSpinePhotoHtml).toContain("color:#FFFFFF");
+    expect(nonSpinePhotoHtml).toContain("TESTING");
+    expect(nonSpinePhotoHtml).toContain("SECOND PILL");
+
+    expect(resolveBrandTheme(undefined, BUILT_IN_VISUAL_TEMPLATES[0]).skinId).toBe("editorial-spine");
+
+    const darkPlaybookSlide: CarouselSlide = {
+      id: "dp-1",
+      slideNumber: 2,
+      role: "body",
+      eyebrow: "Sequence part 2",
+      headline: "Keep **zero boxes** on dense steps",
+      body: "",
+      visualDirection: "",
+      templateId: "signal-numbered-list",
+      patternContent: {
+        startNumber: 3,
+        items: [
+          { title: "Use hairline rules", body: "Highlight **key phrases** inline." },
+          { title: "Continue numbers", body: "Start at 03 cleanly." },
+          { title: "End with a hook", body: "Pull readers to the CTA." },
+        ],
+        takeaway: "Always **bridge** to the next slide.",
+      },
+    };
+    const darkPlaybookHtml = renderToStaticMarkup(
+      <SlideCanvas
+        slide={darkPlaybookSlide}
+        totalSlides={4}
+        template={BUILT_IN_VISUAL_TEMPLATES[0]}
+        primaryColor="#C96B54"
+        secondaryColor="#161210"
+        brandHandle="@darwinchan"
+        platform="instagram"
+        aspectRatio="4:5"
+        design={{ ...design, skinId: "midnight-signal" }}
+        assets={assets}
+        fullResolution
+      />
+    );
+    expect(darkPlaybookHtml).toContain('data-carousel-skin="midnight-signal"');
+    expect(darkPlaybookHtml).toContain("radial-gradient(circle at 50% 42%");
+    expect(darkPlaybookHtml).toContain("02/04");
+    expect(darkPlaybookHtml).toContain("SWIPE →");
+    expect(darkPlaybookHtml).toContain('data-ruled-row="numbered"');
+    expect(darkPlaybookHtml).toContain(">03<");
+    expect(darkPlaybookHtml).toContain(">05<");
+    expect(darkPlaybookHtml).toContain("linear-gradient(to top");
   });
 });

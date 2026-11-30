@@ -60,6 +60,36 @@
     "productionRenderer": "available; actual captures in e2e/goldens"
   },
   {
+    "templateId": "signal-editorial-takeaways",
+    "width": 1080,
+    "height": 1350,
+    "kind": "design-reference",
+    "typography": {
+      "heading": "Arial, Microsoft JhengHei, sans-serif",
+      "headerSize": 48,
+      "displaySizes": [
+        72,
+        76,
+        80
+      ],
+      "headingWeight": 700,
+      "body": "Arial, Microsoft JhengHei, sans-serif",
+      "bodySize": 36,
+      "bodyWeight": 500,
+      "metadataSizes": [
+        24,
+        26,
+        30,
+        32
+      ],
+      "note": "Exact sizes are recorded in each SVG; hairline bullet advisory rows."
+    },
+    "imageBehavior": [
+      "No image controls or frames"
+    ],
+    "productionRenderer": "available; actual captures in e2e/goldens"
+  },
+  {
     "templateId": "signal-vertical-timeline",
     "width": 1080,
     "height": 1350,
@@ -243,6 +273,35 @@
     },
     "imageBehavior": [
       "result-preview: contain; required (missing blocks production); focal point 0.5/0.5"
+    ],
+    "productionRenderer": "available; actual captures in e2e/goldens"
+  },
+  {
+    "templateId": "signal-annotated-example",
+    "width": 1080,
+    "height": 1350,
+    "kind": "design-reference",
+    "typography": {
+      "heading": "Arial, Microsoft JhengHei, sans-serif",
+      "headerSize": 48,
+      "displaySizes": [
+        64,
+        72
+      ],
+      "headingWeight": 700,
+      "body": "Arial, Microsoft JhengHei, sans-serif",
+      "bodySize": 32,
+      "bodyWeight": 500,
+      "metadataSizes": [
+        24,
+        26,
+        30,
+        32
+      ],
+      "note": "Annotated example bubble with optional rotated stamp and 1-3 takeaway rows."
+    },
+    "imageBehavior": [
+      "No image controls or frames"
     ],
     "productionRenderer": "available; actual captures in e2e/goldens"
   },

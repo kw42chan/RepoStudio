@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { promises as fs } from "node:fs";
 import { requireViewer } from "@/lib/viewer";
 import { readStore } from "@/lib/store";
-import { imageAssetPath, deleteImageAsset } from "@/lib/image-assets";
+import { readImageAssetBytes, deleteImageAsset } from "@/lib/image-assets";
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(req: NextRequest, context: Context) {
@@ -11,7 +10,7 @@ export async function GET(req: NextRequest, context: Context) {
     const { id } = await context.params;
     const asset = (await readStore()).imageAssets?.find(a => a.id === id);
     if (!asset) return NextResponse.json({ error: "Image not found." }, { status: 404 });
-    return new NextResponse(await fs.readFile(imageAssetPath(id)), { headers: { "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } });
+    return new NextResponse(new Uint8Array(await readImageAssetBytes(id)), { headers: { "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } });
   } catch { return NextResponse.json({ error: "Image not found." }, { status: 404 }); }
 }
 export async function DELETE(req: NextRequest, context: Context) {

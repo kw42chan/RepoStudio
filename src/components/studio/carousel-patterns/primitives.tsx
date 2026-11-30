@@ -23,17 +23,17 @@ const SKIN_DEFAULTS: Record<
     isLight: true,
   },
   "swiss-minimal": {
-    background: "#FAF9F6",
+    background: "#FFFFFF",
     ink: "#111111",
     muted: "#575550",
     accent: "#d9381e",
     isLight: true,
   },
   "midnight-signal": {
-    background: "#0E1117",
-    ink: "#F4F5F7",
-    muted: "rgba(244,245,247,0.74)",
-    accent: "#38bdf8",
+    background: "#161210",
+    ink: "#F2EFE9",
+    muted: "#A09B95",
+    accent: "#c96b54",
     isLight: false,
   },
   "soft-editorial": {
@@ -45,13 +45,33 @@ const SKIN_DEFAULTS: Record<
   },
 };
 
-function hexLuminance(color: string): number | undefined {
+export function hexLuminance(color: string): number | undefined {
   const clean = color.trim().replace(/^#/, "");
   if (!/^[0-9a-fA-F]{6}$/.test(clean)) return undefined;
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function srgbRelativeLuminance(color: string): number | undefined {
+  const clean = color.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return undefined;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const r = toLinear(parseInt(clean.slice(0, 2), 16) / 255);
+  const g = toLinear(parseInt(clean.slice(2, 4), 16) / 255);
+  const b = toLinear(parseInt(clean.slice(4, 6), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Computes WCAG 2.x contrast ratio between two #RRGGBB hex colors. */
+export function hexContrastRatio(hexA: string, hexB: string): number | undefined {
+  const lumA = srgbRelativeLuminance(hexA);
+  const lumB = srgbRelativeLuminance(hexB);
+  if (lumA === undefined || lumB === undefined) return undefined;
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 /** Returns crisp dark or white text ink for any solid #RRGGBB accent fill (tabs, highlight blocks). */
@@ -79,7 +99,8 @@ export function resolveSkinColors(
   brandSecondary?: string,
   textColorOverride?: string,
   useSecondaryAsBackground = false,
-  preserveTemplateColors = false
+  preserveTemplateColors = false,
+  slideRole?: CarouselSlide["role"]
 ): ResolvedSlideColors {
   const customInk = normalizeHex(textColorOverride);
   if (preserveTemplateColors && inheritSurface) {
@@ -112,14 +133,27 @@ export function resolveSkinColors(
       ground: isLight ? "light" : "dark",
     };
   } else if (inheritSurface) {
-    base = {
-      ...raw,
-      background: preset.background,
-      ink: preset.ink,
-      muted: preset.muted,
-      isLight: preset.isLight,
-      ground: preset.isLight ? "light" : "dark",
-    };
+    const spineLight =
+      theme.skinId === "editorial-spine" &&
+      (slideRole === "body" || slideRole === "cta");
+    base = spineLight
+      ? {
+          ...raw,
+          background:
+            "radial-gradient(circle at 85% 15%, #efe6d8 0%, #f6f1ea 55%, #f3ece1 100%)",
+          ink: "#181715",
+          muted: "#57524b",
+          isLight: true,
+          ground: "light",
+        }
+      : {
+          ...raw,
+          background: preset.background,
+          ink: preset.ink,
+          muted: preset.muted,
+          isLight: preset.isLight,
+          ground: preset.isLight ? "light" : "dark",
+        };
   } else {
     base = raw;
   }
@@ -127,26 +161,41 @@ export function resolveSkinColors(
   const primaryLum = primary ? hexLuminance(primary) : undefined;
   const secondaryLum = secondary ? hexLuminance(secondary) : undefined;
 
+  const bgHex = base.background.match(/#[0-9a-fA-F]{6}/)?.[0];
+  const hasEnoughContrast = (c: string) =>
+    !useSecondaryAsBackground || !bgHex || (hexContrastRatio(c, bgHex) ?? 4.5) >= 3.2;
+
   const primaryVisible =
     primary !== undefined &&
     primaryLum !== undefined &&
-    (base.isLight ? primaryLum < 0.88 : primaryLum > 0.08);
+    (base.isLight ? primaryLum < 0.88 : primaryLum > 0.08) &&
+    hasEnoughContrast(primary);
   const secondaryVisible =
     !useSecondaryAsBackground &&
     secondary !== undefined &&
     secondaryLum !== undefined &&
-    (base.isLight ? secondaryLum < 0.88 : secondaryLum > 0.08);
+    (base.isLight ? secondaryLum < 0.88 : secondaryLum > 0.08) &&
+    hasEnoughContrast(secondary);
 
-  const accent = primaryVisible
+  const candidateAccent = primaryVisible
     ? primary!
     : secondaryVisible
       ? secondary!
-      : primary ?? preset.accent;
+      : hasEnoughContrast(preset.accent)
+        ? preset.accent
+        : base.isLight
+          ? "#181715"
+          : "#5eead4";
+  const accent = !useSecondaryAsBackground ? (primaryVisible || secondaryVisible ? candidateAccent : primary ?? preset.accent) : candidateAccent;
 
   const ink = customInk ?? base.ink;
   const muted = customInk ? tintHex(customInk, 0.74, base.muted) : base.muted;
+  const background =
+    theme.skinId === "midnight-signal" && inheritSurface && !useSecondaryAsBackground
+      ? `radial-gradient(circle at 50% 42%, ${tintHex(accent, 0.16, "rgba(201, 107, 84, 0.16)")} 0%, ${tintHex(accent, 0.04, "rgba(201, 107, 84, 0.04)")} 38%, transparent 66%), #161210`
+      : base.background;
 
-  return { ...base, accent, ink, muted };
+  return { ...base, background, accent, ink, muted };
 }
 
 export interface PatternRenderProps {
@@ -168,23 +217,30 @@ export function tintHex(hex: string, alpha: number, fallback: string): string {
   const b = parseInt(clean.slice(4, 6), 16);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
-/** Renders a full-bleed background photo with adjustable dark scrim for cover slides. */
+/** Renders a full-bleed or light-faded background photo with adjustable scrim for cover and CTA slides. */
 export function PhotoSurfaceLayer({
   surface,
   assets = [],
+  isLight = false,
+  canvasColor,
 }: {
   surface?: SlideSurface;
   assets?: SlideImageAsset[];
+  isLight?: boolean;
+  canvasColor?: string;
 }) {
   if (surface?.kind !== "photo") return null;
   const asset = assets.find((item) => item.id === surface.assetId);
   const dim = Math.min(0.9, Math.max(0, surface.dim ?? 0.55));
-  const dimStyle = surface.dimStyle ?? "bottom-gradient";
+  const dimStyle = surface.dimStyle ?? (isLight ? "light-fade" : "bottom-gradient");
+  const lightFade = dimStyle === "light-fade" || (isLight && dimStyle !== "uniform");
+  const fadeTarget = normalizeHex(canvasColor) ?? "#f6f1ea";
   const fx = Math.min(1, Math.max(0, surface.focalPoint?.x ?? 0.5));
   const fy = Math.min(1, Math.max(0, surface.focalPoint?.y ?? 0.35));
   const zoom = Math.min(2.5, Math.max(1, surface.zoom ?? 1));
-  const scrimBackground =
-    dim === 0
+  const scrimBackground = lightFade
+    ? `linear-gradient(to bottom, ${tintHex(fadeTarget, 0.14, "rgba(246, 241, 234, 0.14)")} 0%, ${tintHex(fadeTarget, 0.52, "rgba(246, 241, 234, 0.52)")} 44%, ${tintHex(fadeTarget, 0.96, "rgba(246, 241, 234, 0.96)")} 78%, ${fadeTarget} 100%)`
+    : dim === 0
       ? "transparent"
       : dimStyle === "uniform"
         ? `rgba(8, 10, 14, ${dim})`
@@ -199,11 +255,14 @@ export function PhotoSurfaceLayer({
           data-surface-photo={asset.id}
           style={{
             position: "absolute",
-            inset: 0,
+            left: 0,
+            right: 0,
+            top: 0,
+            height: lightFade ? "58%" : "100%",
             width: "100%",
-            height: "100%",
             objectFit: "cover",
             objectPosition: `${fx * 100}% ${fy * 100}%`,
+            opacity: lightFade ? Math.max(0.22, 0.72 - dim * 0.65) : 1,
             transform: zoom !== 1 ? `scale(${zoom})` : undefined,
             transformOrigin: `${fx * 100}% ${fy * 100}%`,
             pointerEvents: "none",
@@ -213,10 +272,13 @@ export function PhotoSurfaceLayer({
       )}
       <div
         aria-hidden="true"
-        data-surface-scrim={dimStyle}
+        data-surface-scrim={lightFade ? "light-fade" : dimStyle}
         style={{
           position: "absolute",
-          inset: 0,
+          left: 0,
+          right: 0,
+          top: 0,
+          height: lightFade ? "60%" : "100%",
           background: scrimBackground,
           pointerEvents: "none",
           zIndex: 0,
@@ -229,10 +291,18 @@ export function PhotoSurfaceLayer({
 export function EditorialSpineChrome({
   accent,
   brandHandle,
+  role,
 }: {
   accent: string;
   brandHandle: string;
+  role?: CarouselSlide["role"];
 }) {
+  const tabPosition: CSSProperties =
+    role === "cta"
+      ? { bottom: 132 }
+      : role === "body"
+        ? { top: 520 }
+        : { top: 76 };
   return (
     <>
       <div
@@ -270,13 +340,14 @@ export function EditorialSpineChrome({
           style={{
             position: "absolute",
             right: 28,
-            top: 76,
+            ...tabPosition,
             width: 56,
             height: 256,
             borderTopLeftRadius: 18,
             borderBottomLeftRadius: 18,
             background: accent,
             color: contrastInk(accent),
+            boxShadow: "-6px 10px 24px rgba(0,0,0,0.14)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -307,10 +378,14 @@ export function HighlightedText({
   text,
   accent,
   blockHighlight = false,
+  isLight = false,
+  darkMarker = false,
 }: {
   text: string;
   accent: string;
   blockHighlight?: boolean;
+  isLight?: boolean;
+  darkMarker?: boolean;
 }) {
   return (
     <>
@@ -319,16 +394,30 @@ export function HighlightedText({
           <mark
             key={index}
             style={
-              blockHighlight
+              !isLight && darkMarker
                 ? {
-                    background: accent,
-                    color: contrastInk(accent),
-                    padding: "4px 16px",
-                    borderRadius: 10,
-                    display: "inline-block",
-                    lineHeight: 1.15,
+                    background: `linear-gradient(to top, ${tintHex(accent, 0.36, "rgba(201, 107, 84, 0.36)")} 42%, transparent 42%)`,
+                    color: "inherit",
+                    padding: "0 8px",
+                    display: "inline",
                   }
-                : { background: "transparent", color: accent }
+                : blockHighlight
+                  ? isLight
+                    ? {
+                        background: `linear-gradient(to top, ${tintHex(accent, 0.34, "rgba(226, 83, 25, 0.34)")} 38%, transparent 38%)`,
+                        color: "inherit",
+                        padding: "0 6px",
+                        display: "inline",
+                      }
+                    : {
+                        background: accent,
+                        color: contrastInk(accent),
+                        padding: "4px 16px",
+                        borderRadius: 10,
+                        display: "inline-block",
+                        lineHeight: 1.15,
+                      }
+                  : { background: "transparent", color: accent }
             }
           >
             {part.slice(2, -2)}
@@ -351,12 +440,14 @@ export function EvidenceFrame({
   panel,
   accent,
   borderColor,
+  soft = false,
   style,
 }: {
   children: ReactNode;
   panel: string;
   accent?: string;
   borderColor?: string;
+  soft?: boolean;
   style?: CSSProperties;
 }) {
   return (
@@ -364,10 +455,11 @@ export function EvidenceFrame({
       data-card-frame="editorial"
       style={{
         background: panel,
-        borderRadius: 4,
+        borderRadius: soft ? 22 : 4,
         border: borderColor ? `1px solid ${borderColor}` : undefined,
-        borderLeft: accent ? `6px solid ${accent}` : undefined,
-        padding: "20px 24px",
+        borderLeft: !soft && accent ? `6px solid ${accent}` : undefined,
+        boxShadow: soft ? "0 12px 32px rgba(24, 23, 21, 0.06)" : undefined,
+        padding: soft ? "28px 32px" : "20px 24px",
         minWidth: 0,
         ...style,
       }}

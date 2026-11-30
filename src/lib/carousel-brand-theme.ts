@@ -11,7 +11,7 @@ export function resolveBrandTheme(preset: Pick<BrandVoicePreset, "design"> | und
   return {
     heading: resolve(design.heading),
     body: resolve(design.body),
-    skinId: design.skinId ?? "warm-field-guide",
+    skinId: design.skinId ?? "editorial-spine",
     hasExplicitSkin: Boolean(design.skinId),
   };
 }
